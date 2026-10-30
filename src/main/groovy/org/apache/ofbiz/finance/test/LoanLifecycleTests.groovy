@@ -44,6 +44,10 @@ class LoanLifecycleTests extends OFBizTestCase {
     private void resetApplication(String loanApplicationId) {
         GenericValue app = from('LoanApplication').where('loanApplicationId', loanApplicationId).queryOne()
         assert app != null
+        // A failed/interrupted test run can leave underwriting rows behind because
+        // the test container only rolls back at suite end. Remove them so the
+        // missing-underwriting assertions test the service, not stale test data.
+        from('LoanUnderwriting').where('loanApplicationId', loanApplicationId).queryList().each { it.remove() }
         app.statusId = 'LOANAPP_RECEIVED'
         app.store()
     }
