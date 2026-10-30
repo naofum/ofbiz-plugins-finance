@@ -177,4 +177,24 @@ under the License.
         <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseTaxTests"/>
     </test-group>
 
+    <!-- FS-03 batch rerun idempotency: the full reproducible group. -->
+    <test-group case-name="finance-fs03-tests">
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseAccountingTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseMaintenanceTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseReLeaseTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeasePublicChargeTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseOperatingTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseExpiryTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseDelinquencyTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LoanDelinquencyTests"/>
+    </test-group>
+
+    <!-- FS-03 batch-only half, used when the other mapped results are already available. -->
+    <test-group case-name="finance-fs03-batch-tests">
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseOperatingTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseExpiryTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseDelinquencyTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LoanDelinquencyTests"/>
+    </test-group>
+
 </test-suite>
