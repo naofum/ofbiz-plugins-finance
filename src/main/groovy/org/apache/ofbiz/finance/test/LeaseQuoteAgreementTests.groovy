@@ -255,6 +255,18 @@ class LeaseQuoteAgreementTests extends OFBizTestCase {
         assert ServiceUtil.isError(dispatcher.runSync('createLeaseQuote', [leaseApplicationId: cancelled, userLogin: userLogin]))
     }
 
+    void testLeaseQuoteReject() {
+        GenericValue userLogin = admin()
+        String appId = createApplication(userLogin)
+        String quoteId = createQuote(appId, userLogin)
+
+        assert ServiceUtil.isSuccess(dispatcher.runSync('setLeaseQuoteStatus', [
+                leaseQuoteId: quoteId, statusId: 'LEASEQT_PRESENTED', userLogin: userLogin]))
+        assert ServiceUtil.isSuccess(dispatcher.runSync('setLeaseQuoteStatus', [
+                leaseQuoteId: quoteId, statusId: 'LEASEQT_REJECTED', userLogin: userLogin]))
+        assert from('LeaseQuote').where('leaseQuoteId', quoteId).queryOne().statusId == 'LEASEQT_REJECTED'
+    }
+
     // ------------------------------------------------------------------
     // Agreement
     // ------------------------------------------------------------------

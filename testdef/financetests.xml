@@ -133,4 +133,30 @@ under the License.
         <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseSplitTests"/>
     </test-case>
 
+    <!-- FS-01 lease transition coverage: one container for the mapped test classes. -->
+    <test-group case-name="lease-fs01-tests">
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseApplicationTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseQuoteAgreementTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseAcceptanceTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseReLeaseTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseMaintenanceTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseTerminationTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseReversalTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseSplitTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseAdvanceTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeasePublicChargeTests"/>
+    </test-group>
+
+    <!-- The servicing half of lease-fs01-tests, used when the application/quote/reversal
+         results are already available from their individual test cases. -->
+    <test-group case-name="lease-fs01-servicing-tests">
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseAcceptanceTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseReLeaseTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseMaintenanceTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseTerminationTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseSplitTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseAdvanceTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeasePublicChargeTests"/>
+    </test-group>
+
 </test-suite>

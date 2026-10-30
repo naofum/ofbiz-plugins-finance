@@ -100,7 +100,8 @@ class LeaseReversalTests extends OFBizTestCase {
     }
 
     /** Contracted lease with the asset purchased (not accepted). */
-    private String contractedLease(GenericValue userLogin, String productId, LocalDate start, long term, BigDecimal calcRate) {
+    private String contractedLease(GenericValue userLogin, String productId, LocalDate start, long term, BigDecimal calcRate,
+            BigDecimal residual = null, BigDecimal factor = null) {
         String lessee = 'TEST_LSREV_' + delegator.getNextSeqId('Party')
         delegator.create('Party', [partyId: lessee, partyTypeId: 'PARTY_GROUP'])
         delegator.create('PartyGroup', [partyId: lessee, groupName: 'Reversal test lessee'])
@@ -122,6 +123,12 @@ class LeaseReversalTests extends OFBizTestCase {
         if (calcRate != null) {
             quoteInput.calcInterestRate = calcRate
         }
+        if (residual != null) {
+            quoteInput.residualValue = residual
+        }
+        if (factor != null) {
+            quoteInput.monthlyRateFactor = factor
+        }
         Map quote = dispatcher.runSync('createLeaseQuote', quoteInput)
         ok(quote)
         ['LEASEQT_PRESENTED', 'LEASEQT_ACCEPTED'].each { String s ->
@@ -135,8 +142,9 @@ class LeaseReversalTests extends OFBizTestCase {
         return agreement.leaseAgreementId
     }
 
-    private String activeLease(GenericValue userLogin, String productId, LocalDate start, long term, BigDecimal calcRate) {
-        String agreementId = contractedLease(userLogin, productId, start, term, calcRate)
+    private String activeLease(GenericValue userLogin, String productId, LocalDate start, long term, BigDecimal calcRate,
+            BigDecimal residual = null, BigDecimal factor = null) {
+        String agreementId = contractedLease(userLogin, productId, start, term, calcRate, residual, factor)
         ok(dispatcher.runSync('acceptLeaseAgreement', [leaseAgreementId: agreementId, acceptanceDate: ts(start), userLogin: userLogin]))
         return agreementId
     }
@@ -233,6 +241,32 @@ class LeaseReversalTests extends OFBizTestCase {
         Map blocked = dispatcher.runSync('reverseLeaseTermination', [leaseAgreementId: agreementId, reason: 'x', userLogin: userLogin])
         assert ServiceUtil.isError(blocked)
         assert ServiceUtil.getErrorMessage(blocked).contains('payment')
+    }
+
+    // Termination during a re-lease: the active period is completed and the future period cancelled;
+    // reversing the termination restores both statuses.
+    void testReverseTerminationDuringReLease() {
+        GenericValue userLogin = admin()
+        String agreementId = activeLease(userLogin, 'TEST_LEASEPROD_OPER',
+                LocalDate.now().minusMonths(13).minusDays(10), 12L, null,
+                new BigDecimal('850000.00'), new BigDecimal('0.016'))
+        Map r1 = dispatcher.runSync('createLeaseReLease', [leaseAgreementId: agreementId, userLogin: userLogin])
+        ok(r1)
+        Map r2 = dispatcher.runSync('createLeaseReLease', [leaseAgreementId: agreementId, userLogin: userLogin])
+        ok(r2)
+        ok(dispatcher.runSync('runLeaseMonthlyAccountingBatch', [leaseAgreementId: agreementId, userLogin: userLogin]))
+        assert from('LeaseReLease').where('leaseAgreementId', agreementId, 'reLeaseSeqId', '00001').queryOne().statusId == 'LSREL_ACTIVE'
+
+        ok(dispatcher.runSync('terminateLeaseAgreement', [leaseAgreementId: agreementId, userLogin: userLogin]))
+        assert from('LeaseReLease').where('leaseAgreementId', agreementId, 'reLeaseSeqId', '00001').queryOne().statusId == 'LSREL_COMPLETED'
+        assert from('LeaseReLease').where('leaseAgreementId', agreementId, 'reLeaseSeqId', '00002').queryOne().statusId == 'LSREL_CANCELLED'
+
+        Map rev = dispatcher.runSync('reverseLeaseTermination', [leaseAgreementId: agreementId,
+                reason: 'Wrong termination date', userLogin: userLogin])
+        ok(rev)
+        assert from('LeaseAgreement').where('leaseAgreementId', agreementId).queryOne().statusId == 'LEASEAGR_ACTIVE'
+        assert from('LeaseReLease').where('leaseAgreementId', agreementId, 'reLeaseSeqId', '00001').queryOne().statusId == 'LSREL_ACTIVE'
+        assert from('LeaseReLease').where('leaseAgreementId', agreementId, 'reLeaseSeqId', '00002').queryOne().statusId == 'LSREL_CONTRACTED'
     }
 
     // Change of terms: reversal restores the previous schedule and terms; blocked after a later profit release.

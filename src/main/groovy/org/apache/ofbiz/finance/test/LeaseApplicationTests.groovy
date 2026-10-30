@@ -186,6 +186,38 @@ class LeaseApplicationTests extends OFBizTestCase {
         assert from('LeaseApplicationAsset').where('leaseApplicationId', other).queryCount() == 0
     }
 
+    // Rejection and cancellation are valid from every open application state.
+    void testLeaseApplicationRejectAndCancel() {
+        GenericValue userLogin = admin()
+
+        String receivedCancelId = createApplication(userLogin)
+        setStatus(receivedCancelId, 'LEASEAPP_CANCELLED', userLogin)
+        assert from('LeaseApplication').where('leaseApplicationId', receivedCancelId).queryOne().statusId == 'LEASEAPP_CANCELLED'
+
+        String submittedRejectId = createApplication(userLogin)
+        setStatus(submittedRejectId, 'LEASEAPP_SUBMITTED', userLogin)
+        setStatus(submittedRejectId, 'LEASEAPP_REJECTED', userLogin)
+        assert from('LeaseApplication').where('leaseApplicationId', submittedRejectId).queryOne().statusId == 'LEASEAPP_REJECTED'
+
+        String submittedCancelId = createApplication(userLogin)
+        setStatus(submittedCancelId, 'LEASEAPP_SUBMITTED', userLogin)
+        setStatus(submittedCancelId, 'LEASEAPP_CANCELLED', userLogin)
+        assert from('LeaseApplication').where('leaseApplicationId', submittedCancelId).queryOne().statusId == 'LEASEAPP_CANCELLED'
+
+        String approvedRejectId = createApplication(userLogin)
+        assert ServiceUtil.isSuccess(addAsset(approvedRejectId, userLogin))
+        setStatus(approvedRejectId, 'LEASEAPP_SUBMITTED', userLogin)
+        Map uw = dispatcher.runSync('createLeaseUnderwriting', [
+                leaseApplicationId: approvedRejectId, creditScore: 720L,
+                approvedPrincipalAmount: new BigDecimal('1200000'), userLogin: userLogin])
+        assert ServiceUtil.isSuccess(uw), ServiceUtil.getErrorMessage(uw)
+        assert ServiceUtil.isSuccess(dispatcher.runSync('setLoanUnderwritingStatus', [
+                loanUnderwritingId: uw.loanUnderwritingId, statusId: 'LOANUW_APPROVED', userLogin: userLogin]))
+        setStatus(approvedRejectId, 'LEASEAPP_APPROVED', userLogin)
+        setStatus(approvedRejectId, 'LEASEAPP_REJECTED', userLogin)
+        assert from('LeaseApplication').where('leaseApplicationId', approvedRejectId).queryOne().statusId == 'LEASEAPP_REJECTED'
+    }
+
     // Requested assets: allowed types only, positive amounts, editable only while RECEIVED.
     void testLeaseApplicationAssets() {
         GenericValue userLogin = admin()
