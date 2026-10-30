@@ -159,4 +159,22 @@ under the License.
         <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeasePublicChargeTests"/>
     </test-group>
 
+    <!-- FS-02 accounting invariant coverage: the full reproducible group. -->
+    <test-group case-name="finance-fs02-tests">
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LoanLifecycleTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseAcceptanceTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseAccountingTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseTerminationTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseAdvanceTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeasePublicChargeTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseSplitTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseTaxTests"/>
+    </test-group>
+
+    <!-- FS-02 accounting-only half, used when the other mapped results are already available. -->
+    <test-group case-name="finance-fs02-accounting-tests">
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseAccountingTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseTaxTests"/>
+    </test-group>
+
 </test-suite>
