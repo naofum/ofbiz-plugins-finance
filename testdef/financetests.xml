@@ -197,4 +197,20 @@ under the License.
         <junit-test-suite class-name="org.apache.ofbiz.finance.test.LoanDelinquencyTests"/>
     </test-group>
 
+    <!-- FS-04 schedule integrity: the full reproducible group. -->
+    <test-group case-name="finance-fs04-tests">
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LoanLifecycleTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseQuoteAgreementTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseAcceptanceTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseAccountingTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseModificationTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseSplitTests"/>
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseTaxTests"/>
+    </test-group>
+
+    <!-- FS-04 incremental half for schedule revisions not yet in the FS-01/02/03 evidence. -->
+    <test-group case-name="finance-fs04-schedule-tests">
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseModificationTests"/>
+    </test-group>
+
 </test-suite>
