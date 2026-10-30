@@ -40,16 +40,34 @@ class LoanBusinessLoanTests extends OFBizTestCase {
         return from('UserLogin').where('userLoginId', 'system').queryOne()
     }
 
-    private String createBusinessApplication(BigDecimal principal, GenericValue userLogin) {
+    private String createBusinessApplication(BigDecimal principal, String customerPartyId,
+            GenericValue userLogin) {
         Map result = dispatcher.runSync('createLoanApplication', [
                 productId               : 'TEST_BIZPROD1',
-                applicantPartyId        : 'TEST_BUSINESS1',
+                applicantPartyId        : customerPartyId,
                 currencyUomId           : 'USD',
                 requestedPrincipalAmount: principal,
                 requestedTermMonths     : 12L,
                 userLogin               : userLogin])
         assert ServiceUtil.isSuccess(result)
         return result.loanApplicationId
+    }
+
+    /**
+     * Credit lines are customer master data. Use a fresh customer per test so
+     * contracts left by earlier test runs cannot change the expected exposure.
+     */
+    private Map newBusinessCustomer(GenericValue userLogin, BigDecimal creditLimit) {
+        String partyId = 'TEST_BIZ_' + delegator.getNextSeqId('Party')
+        delegator.create('Party', [partyId: partyId, partyTypeId: 'PARTY_GROUP'])
+        delegator.create('PartyGroup', [partyId: partyId, groupName: 'Business credit test ' + partyId])
+        if (creditLimit != null) {
+            delegator.create('CreditLine', [creditLineId: delegator.getNextSeqId('CreditLine'),
+                    creditLineTypeId: 'REVOLVING', partyId: partyId, currencyUomId: 'USD',
+                    fromDate: UtilDateTime.addDaysToTimestamp(UtilDateTime.nowTimestamp(), -1),
+                    creditLimitAmount: creditLimit, description: 'Business credit test'])
+        }
+        return [partyId: partyId]
     }
 
     private String createUnderwriting(String loanApplicationId, BigDecimal principal, GenericValue userLogin) {
@@ -93,9 +111,10 @@ class LoanBusinessLoanTests extends OFBizTestCase {
     // Credit line CRUD works through the finance services.
     void testCreditLineCrud() {
         GenericValue userLogin = admin()
+        Map customer = newBusinessCustomer(userLogin, null)
         Map created = dispatcher.runSync('createCreditLine', [
                 creditLineTypeId : 'REVOLVING',
-                partyId          : 'TEST_BUSINESS1',
+                partyId          : customer.partyId,
                 currencyUomId    : 'USD',
                 creditLimitAmount: new BigDecimal('50000.00'),
                 description      : 'Test credit line',
@@ -119,7 +138,8 @@ class LoanBusinessLoanTests extends OFBizTestCase {
     // Guarantors can be recorded and removed while the application is RECEIVED.
     void testGuarantorAssignment() {
         GenericValue userLogin = admin()
-        String appId = createBusinessApplication(new BigDecimal('60000.00'), userLogin)
+        String customerPartyId = newBusinessCustomer(userLogin, null).partyId
+        String appId = createBusinessApplication(new BigDecimal('60000.00'), customerPartyId, userLogin)
 
         assert ServiceUtil.isSuccess(dispatcher.runSync('assignLoanGuarantor', [
                 loanApplicationId  : appId,
@@ -145,7 +165,8 @@ class LoanBusinessLoanTests extends OFBizTestCase {
     // Underwriting approval rejects a business loan that exceeds the credit line.
     void testCreditLimitExceededRejected() {
         GenericValue userLogin = admin()
-        String appId = createBusinessApplication(new BigDecimal('120000.00'), userLogin)
+        String customerPartyId = newBusinessCustomer(userLogin, new BigDecimal('100000.00')).partyId
+        String appId = createBusinessApplication(new BigDecimal('120000.00'), customerPartyId, userLogin)
         String uwId = createUnderwriting(appId, new BigDecimal('120000.00'), userLogin)
         Map rejected = dispatcher.runSync('setLoanUnderwritingStatus', [
                 loanUnderwritingId: uwId, statusId: 'LOANUW_APPROVED', userLogin: userLogin])
@@ -155,7 +176,8 @@ class LoanBusinessLoanTests extends OFBizTestCase {
     // Underwriting approval allows a business loan within the credit line.
     void testCreditLimitWithinApproved() {
         GenericValue userLogin = admin()
-        String appId = createBusinessApplication(new BigDecimal('60000.00'), userLogin)
+        String customerPartyId = newBusinessCustomer(userLogin, new BigDecimal('100000.00')).partyId
+        String appId = createBusinessApplication(new BigDecimal('60000.00'), customerPartyId, userLogin)
         String uwId = createUnderwriting(appId, new BigDecimal('60000.00'), userLogin)
         Map approved = dispatcher.runSync('setLoanUnderwritingStatus', [
                 loanUnderwritingId: uwId, statusId: 'LOANUW_APPROVED', userLogin: userLogin])
@@ -165,7 +187,8 @@ class LoanBusinessLoanTests extends OFBizTestCase {
     // The credit-limit check counts the existing ACTIVE exposure.
     void testCreditLimitConsidersExistingExposure() {
         GenericValue userLogin = admin()
-        String appId = createBusinessApplication(new BigDecimal('60000.00'), userLogin)
+        String customerPartyId = newBusinessCustomer(userLogin, new BigDecimal('100000.00')).partyId
+        String appId = createBusinessApplication(new BigDecimal('60000.00'), customerPartyId, userLogin)
         approveApplication(appId, userLogin)
         String uwId = createUnderwriting(appId, new BigDecimal('60000.00'), userLogin)
         assert ServiceUtil.isSuccess(dispatcher.runSync('setLoanUnderwritingStatus', [
@@ -176,7 +199,7 @@ class LoanBusinessLoanTests extends OFBizTestCase {
                 loanQuoteId: loanQuoteId, userLogin: userLogin]))
 
         // A second 60000 loan would bring the total exposure to 120000 > 100000.
-        String secondAppId = createBusinessApplication(new BigDecimal('60000.00'), userLogin)
+        String secondAppId = createBusinessApplication(new BigDecimal('60000.00'), customerPartyId, userLogin)
         String secondUwId = createUnderwriting(secondAppId, new BigDecimal('60000.00'), userLogin)
         Map rejected = dispatcher.runSync('setLoanUnderwritingStatus', [
                 loanUnderwritingId: secondUwId, statusId: 'LOANUW_APPROVED', userLogin: userLogin])
@@ -187,13 +210,14 @@ class LoanBusinessLoanTests extends OFBizTestCase {
     // An ACTIVE lease contract of the same customer counts; a cancelled one does not.
     void testCreditExposureAggregatesLeaseContracts() {
         GenericValue userLogin = admin()
-        String appId = createBusinessApplication(new BigDecimal('0.01'), userLogin)
+        String customerPartyId = newBusinessCustomer(userLogin, new BigDecimal('100000.00')).partyId
+        String appId = createBusinessApplication(new BigDecimal('0.01'), customerPartyId, userLogin)
         Map before = dispatcher.runSync('financeValidateCreditLimit', [
                 loanApplicationId: appId, principalAmount: new BigDecimal('0.01'), userLogin: userLogin])
         assert ServiceUtil.isSuccess(before)
         BigDecimal baseline = before.existingOutstanding
 
-        String leaseContractId = FinanceContractHelper.createContract(delegator, 'LEASE', 'TEST_BUSINESS1',
+        String leaseContractId = FinanceContractHelper.createContract(delegator, 'LEASE', customerPartyId,
                 'TEST_BIZPROD1', 'USD', new BigDecimal('30000.00'), UtilDateTime.nowTimestamp(), 'FINCTR_ACTIVE')
         try {
             Map withLease = dispatcher.runSync('financeValidateCreditLimit', [
