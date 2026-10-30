@@ -213,4 +213,9 @@ under the License.
         <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseModificationTests"/>
     </test-group>
 
+    <!-- FS-05 amount, tax and rounding property tests. -->
+    <test-group case-name="finance-fs05-tests">
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.FinancePropertyTests"/>
+    </test-group>
+
 </test-suite>
