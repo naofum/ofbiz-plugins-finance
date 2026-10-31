@@ -1,0 +1,284 @@
+/*******************************************************************************
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ *******************************************************************************/
+package org.apache.ofbiz.finance.test
+
+import java.math.BigDecimal
+import java.sql.Timestamp
+import java.time.YearMonth
+
+import org.apache.ofbiz.base.util.UtilDateTime
+import org.apache.ofbiz.entity.GenericValue
+import org.apache.ofbiz.service.ServiceUtil
+import org.apache.ofbiz.service.testtools.OFBizTestCase
+
+/**
+ * REL-01 fault injection and recovery scenarios.
+ *
+ * Each test injects a controlled failure, verifies that no partial business
+ * record is left behind, then retries the corrected operation. A second
+ * successful execution must remain idempotent. The scenarios use a fresh
+ * customer so accumulated test exposure cannot affect the credit limit.
+ */
+class FinanceReliabilityTests extends OFBizTestCase {
+
+    FinanceReliabilityTests(String name) {
+        super(name)
+    }
+
+    private GenericValue admin() {
+        return from('UserLogin').where('userLoginId', 'system').queryOne()
+    }
+
+    private String newCustomer() {
+        String partyId = 'REL_' + delegator.getNextSeqId('Party')
+        delegator.create('Party', [partyId: partyId, partyTypeId: 'PARTY_GROUP'])
+        delegator.create('PartyGroup', [partyId: partyId, groupName: 'Reliability test ' + partyId])
+        delegator.create('CreditLine', [
+                creditLineId     : delegator.getNextSeqId('CreditLine'),
+                creditLineTypeId : 'REVOLVING',
+                partyId          : partyId,
+                currencyUomId    : 'USD',
+                fromDate         : UtilDateTime.addDaysToTimestamp(UtilDateTime.nowTimestamp(), -1),
+                creditLimitAmount: new BigDecimal('1000000.00'),
+                description      : 'REL-01 test credit line'])
+        return partyId
+    }
+
+    private Map createApprovedApplication(BigDecimal principal, GenericValue userLogin) {
+        String partyId = newCustomer()
+        Map application = dispatcher.runSync('createLoanApplication', [
+                productId               : 'TEST_BIZPROD1',
+                applicantPartyId        : partyId,
+                currencyUomId           : 'USD',
+                requestedPrincipalAmount: principal,
+                requestedTermMonths     : 12L,
+                userLogin               : userLogin])
+        assert ServiceUtil.isSuccess(application)
+        String loanApplicationId = application.loanApplicationId
+        assert ServiceUtil.isSuccess(dispatcher.runSync('setLoanApplicationStatus', [
+                loanApplicationId: loanApplicationId, statusId: 'LOANAPP_SUBMITTED', userLogin: userLogin]))
+        assert ServiceUtil.isSuccess(dispatcher.runSync('setLoanApplicationStatus', [
+                loanApplicationId: loanApplicationId, statusId: 'LOANAPP_APPROVED', userLogin: userLogin]))
+        return [loanApplicationId: loanApplicationId, partyId: partyId]
+    }
+
+    private void approveUnderwriting(String loanApplicationId, BigDecimal principal,
+            GenericValue userLogin) {
+        Map created = dispatcher.runSync('createLoanUnderwriting', [
+                loanApplicationId          : loanApplicationId,
+                statusId                  : 'LOANUW_IN_REVIEW',
+                creditScore               : 720L,
+                decision                  : 'PENDING',
+                approvedPrincipalAmount   : principal,
+                approvedAnnualInterestRate: new BigDecimal('0.100000'),
+                userLogin                  : userLogin])
+        assert ServiceUtil.isSuccess(created)
+        assert ServiceUtil.isSuccess(dispatcher.runSync('setLoanUnderwritingStatus', [
+                loanUnderwritingId: created.loanUnderwritingId,
+                statusId          : 'LOANUW_APPROVED',
+                userLogin         : userLogin]))
+    }
+
+    private String createAcceptedQuote(String loanApplicationId, BigDecimal principal,
+            Timestamp firstPaymentDate, GenericValue userLogin) {
+        Map input = [
+                loanApplicationId : loanApplicationId,
+                principalAmount   : principal,
+                annualInterestRate: new BigDecimal('0.100000'),
+                termMonths        : 12L,
+                userLogin         : userLogin]
+        if (firstPaymentDate != null) {
+            input.firstPaymentDate = firstPaymentDate
+        }
+        Map quote = dispatcher.runSync('createLoanQuote', input)
+        assert ServiceUtil.isSuccess(quote)
+        String loanQuoteId = quote.loanQuoteId
+        assert ServiceUtil.isSuccess(dispatcher.runSync('setLoanQuoteStatus', [
+                loanQuoteId: loanQuoteId, statusId: 'LOANQT_PRESENTED', userLogin: userLogin]))
+        assert ServiceUtil.isSuccess(dispatcher.runSync('setLoanQuoteStatus', [
+                loanQuoteId: loanQuoteId, statusId: 'LOANQT_ACCEPTED', userLogin: userLogin]))
+        return loanQuoteId
+    }
+
+    private Map createActiveAgreement(BigDecimal principal, Timestamp firstPaymentDate,
+            Timestamp agreementDate) {
+        GenericValue userLogin = admin()
+        Map application = createApprovedApplication(principal, userLogin)
+        approveUnderwriting(application.loanApplicationId, principal, userLogin)
+        String loanQuoteId = createAcceptedQuote(application.loanApplicationId, principal,
+                firstPaymentDate, userLogin)
+        Map input = [loanQuoteId: loanQuoteId, userLogin: userLogin]
+        if (agreementDate == null && firstPaymentDate != null) {
+            agreementDate = new Timestamp(firstPaymentDate.time - 8L * 24L * 60L * 60L * 1000L)
+        }
+        if (agreementDate != null) {
+            input.agreementDate = agreementDate
+        }
+        Map agreement = dispatcher.runSync('createLoanAgreement', input)
+        assert ServiceUtil.isSuccess(agreement)
+        return [loanAgreementId: agreement.loanAgreementId, loanQuoteId: loanQuoteId,
+                loanApplicationId: application.loanApplicationId, userLogin: userLogin]
+    }
+
+    private Map createInvoice(Map agreement, Long installmentNumber) {
+        Map result = dispatcher.runSync('createLoanInstallmentInvoice', [
+                loanAgreementId : agreement.loanAgreementId,
+                installmentNumber: installmentNumber,
+                userLogin       : agreement.userLogin])
+        assert ServiceUtil.isSuccess(result)
+        return result
+    }
+
+    private Timestamp previousMonthDueDate() {
+        java.time.LocalDate dueDate = YearMonth.now().minusMonths(1).atDay(15)
+        return Timestamp.valueOf(dueDate.atStartOfDay())
+    }
+
+    void testAgreementCreationFaultThenRecovery() {
+        GenericValue userLogin = admin()
+        BigDecimal principal = new BigDecimal('36000.00')
+        Map application = createApprovedApplication(principal, userLogin)
+        String loanQuoteId = createAcceptedQuote(application.loanApplicationId, principal,
+                previousMonthDueDate(), userLogin)
+
+        Map blocked = dispatcher.runSync('createLoanAgreement', [
+                loanQuoteId: loanQuoteId, userLogin: userLogin])
+        assert ServiceUtil.isError(blocked)
+        assert from('LoanAgreement').where('loanQuoteId', loanQuoteId).queryList().isEmpty()
+
+        approveUnderwriting(application.loanApplicationId, principal, userLogin)
+        Map retry = dispatcher.runSync('createLoanAgreement', [
+                loanQuoteId: loanQuoteId, userLogin: userLogin])
+        assert ServiceUtil.isSuccess(retry)
+        assert from('LoanAgreement').where('loanQuoteId', loanQuoteId).queryList().size() == 1
+    }
+
+    void testDuplicateAgreementRetryIsIdempotent() {
+        Map agreement = createActiveAgreement(new BigDecimal('36000.00'), previousMonthDueDate(), null)
+        Map retry = dispatcher.runSync('createLoanAgreement', [
+                loanQuoteId: agreement.loanQuoteId, userLogin: agreement.userLogin])
+        assert ServiceUtil.isSuccess(retry)
+        assert retry.loanAgreementId == agreement.loanAgreementId
+        assert from('LoanAgreement').where('loanQuoteId', agreement.loanQuoteId).queryList().size() == 1
+    }
+
+    void testQuoteGenerationFaultThenRecovery() {
+        GenericValue userLogin = admin()
+        BigDecimal principal = new BigDecimal('36000.00')
+        Map application = createApprovedApplication(principal, userLogin)
+        Map invalid = dispatcher.runSync('createLoanQuote', [
+                loanApplicationId    : application.loanApplicationId,
+                principalAmount      : principal,
+                annualInterestRate   : new BigDecimal('0.100000'),
+                termMonths           : 12L,
+                repaymentMethodEnumId: 'UNKNOWN_METHOD',
+                userLogin            : userLogin])
+        assert ServiceUtil.isError(invalid)
+        assert from('LoanQuote').where('loanApplicationId', application.loanApplicationId)
+                .queryList().isEmpty()
+
+        String loanQuoteId = createAcceptedQuote(application.loanApplicationId, principal,
+                previousMonthDueDate(), userLogin)
+        assert from('LoanQuote').where('loanApplicationId', application.loanApplicationId)
+                .queryList().size() == 1
+        assert from('LoanRepaymentSchedule').where('loanQuoteId', loanQuoteId).queryList().size() == 12
+    }
+
+    void testInvoiceFaultThenRecovery() {
+        Map agreement = createActiveAgreement(new BigDecimal('36000.00'), previousMonthDueDate(), null)
+        Map invalid = dispatcher.runSync('createLoanInstallmentInvoice', [
+                loanAgreementId : agreement.loanAgreementId,
+                installmentNumber: 99L,
+                userLogin       : agreement.userLogin])
+        assert ServiceUtil.isError(invalid)
+        assert from('LoanInstallmentInvoice')
+                .where('loanAgreementId', agreement.loanAgreementId).queryList().isEmpty()
+
+        Map first = createInvoice(agreement, 1L)
+        assert first.invoiceCreated
+        String invoiceId = first.invoiceId
+        Map retry = createInvoice(agreement, 1L)
+        assert !retry.invoiceCreated
+        assert retry.invoiceId == invoiceId
+        assert from('LoanInstallmentInvoice')
+                .where('loanAgreementId', agreement.loanAgreementId).queryList().size() == 1
+    }
+
+    void testPaymentOverpaymentFaultThenRecovery() {
+        Map agreement = createActiveAgreement(new BigDecimal('36000.00'), previousMonthDueDate(), null)
+        Map invoice = createInvoice(agreement, 1L)
+        BigDecimal billed = from('LoanInstallmentInvoice')
+                .where('loanAgreementId', agreement.loanAgreementId,
+                        'installmentNumber', 1L).queryOne().getBigDecimal('billedAmount')
+
+        Map overpayment = dispatcher.runSync('receiveLoanPayment', [
+                loanAgreementId: agreement.loanAgreementId,
+                invoiceId      : invoice.invoiceId,
+                amount         : billed.add(new BigDecimal('100.00')),
+                userLogin      : agreement.userLogin])
+        assert ServiceUtil.isError(overpayment)
+        assert from('LoanPaymentReceipt')
+                .where('loanAgreementId', agreement.loanAgreementId).queryList().isEmpty()
+        assert from('PaymentApplication').where('invoiceId', invoice.invoiceId).queryList().isEmpty()
+
+        Map payment = dispatcher.runSync('receiveLoanPayment', [
+                loanAgreementId: agreement.loanAgreementId,
+                invoiceId      : invoice.invoiceId,
+                amount         : billed,
+                userLogin      : agreement.userLogin])
+        assert ServiceUtil.isSuccess(payment)
+        assert payment.paymentId != null
+        assert from('LoanPaymentReceipt')
+                .where('loanAgreementId', agreement.loanAgreementId).queryList().size() == 1
+    }
+
+    void testMonthlyBatchRetryIsIdempotent() {
+        java.time.LocalDate dueDay = YearMonth.now().minusMonths(1).atDay(15)
+        Timestamp firstPaymentDate = Timestamp.valueOf(dueDay.atStartOfDay())
+        Timestamp agreementDate = Timestamp.valueOf(dueDay.minusDays(8).atStartOfDay())
+        Timestamp processingDate = Timestamp.valueOf(
+                dueDay.withDayOfMonth(dueDay.lengthOfMonth()).atStartOfDay())
+        Map agreement = createActiveAgreement(new BigDecimal('36000.00'), firstPaymentDate, agreementDate)
+
+        Map batch = dispatcher.runSync('runLoanMonthlyAccountingBatch', [
+                processingDate : processingDate,
+                loanAgreementId: agreement.loanAgreementId,
+                userLogin      : agreement.userLogin])
+        assert ServiceUtil.isSuccess(batch)
+        assert batch.processedAgreementCount == 1L
+        assert batch.createdInvoiceCount == 1L
+        assert batch.createdAccrualCount >= 1L
+        int accruals = from('LoanAccrual')
+                .where('loanAgreementId', agreement.loanAgreementId).queryList().size()
+        int invoices = from('LoanInstallmentInvoice')
+                .where('loanAgreementId', agreement.loanAgreementId).queryList().size()
+
+        Map retry = dispatcher.runSync('runLoanMonthlyAccountingBatch', [
+                processingDate : processingDate,
+                loanAgreementId: agreement.loanAgreementId,
+                userLogin      : agreement.userLogin])
+        assert ServiceUtil.isSuccess(retry)
+        assert retry.createdInvoiceCount == 0L
+        assert retry.createdAccrualCount == 0L
+        assert from('LoanAccrual')
+                .where('loanAgreementId', agreement.loanAgreementId).queryList().size() == accruals
+        assert from('LoanInstallmentInvoice')
+                .where('loanAgreementId', agreement.loanAgreementId).queryList().size() == invoices
+    }
+}
