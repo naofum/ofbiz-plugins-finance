@@ -43,6 +43,7 @@ import org.apache.ofbiz.entity.GenericEntityException;
 import org.apache.ofbiz.entity.GenericValue;
 import org.apache.ofbiz.entity.util.EntityQuery;
 import org.apache.ofbiz.finance.common.FinanceInterestCalculator;
+import org.apache.ofbiz.finance.common.FinanceJobGuard;
 import org.apache.ofbiz.finance.common.FinanceContractHelper;
 import org.apache.ofbiz.service.DispatchContext;
 import org.apache.ofbiz.service.GenericServiceException;
@@ -203,6 +204,20 @@ public final class FinanceAccountingServices {
      * and creates invoices for every confirmed installment due by processingDate.
      */
     public static Map<String, Object> runLoanMonthlyAccountingBatch(DispatchContext dctx,
+            Map<String, Object> context) {
+        String jobName = "runLoanMonthlyAccountingBatch";
+        String runId = FinanceJobGuard.tryStart(jobName);
+        if (runId == null) {
+            return ServiceUtil.returnError("Job already running: " + jobName);
+        }
+        try {
+            return runLoanMonthlyAccountingBatchInternal(dctx, context);
+        } finally {
+            FinanceJobGuard.finish(jobName, runId);
+        }
+    }
+
+    private static Map<String, Object> runLoanMonthlyAccountingBatchInternal(DispatchContext dctx,
             Map<String, Object> context) {
         Delegator delegator = dctx.getDelegator();
         LocalDispatcher dispatcher = dctx.getDispatcher();

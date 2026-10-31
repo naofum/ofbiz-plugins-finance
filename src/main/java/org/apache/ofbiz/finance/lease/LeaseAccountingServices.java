@@ -42,6 +42,7 @@ import org.apache.ofbiz.entity.util.EntityQuery;
 import org.apache.ofbiz.finance.common.FinanceContractHelper;
 import org.apache.ofbiz.finance.common.FinanceGlHelper;
 import org.apache.ofbiz.finance.common.FinanceInterestCalculator;
+import org.apache.ofbiz.finance.common.FinanceJobGuard;
 import org.apache.ofbiz.service.DispatchContext;
 import org.apache.ofbiz.service.GenericServiceException;
 import org.apache.ofbiz.service.LocalDispatcher;
@@ -486,6 +487,20 @@ public final class LeaseAccountingServices {
      * through the processing date. Re-running creates nothing twice.
      */
     public static Map<String, Object> runLeaseMonthlyAccountingBatch(DispatchContext dctx, Map<String, Object> context) {
+        String jobName = "runLeaseMonthlyAccountingBatch";
+        String runId = FinanceJobGuard.tryStart(jobName);
+        if (runId == null) {
+            return ServiceUtil.returnError("Job already running: " + jobName);
+        }
+        try {
+            return runLeaseMonthlyAccountingBatchInternal(dctx, context);
+        } finally {
+            FinanceJobGuard.finish(jobName, runId);
+        }
+    }
+
+    private static Map<String, Object> runLeaseMonthlyAccountingBatchInternal(DispatchContext dctx,
+            Map<String, Object> context) {
         Delegator delegator = dctx.getDelegator();
         GenericValue userLogin = (GenericValue) context.get("userLogin");
         Locale locale = (Locale) context.get("locale");

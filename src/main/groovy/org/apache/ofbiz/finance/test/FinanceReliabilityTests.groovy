@@ -22,8 +22,10 @@ import java.math.BigDecimal
 import java.sql.Timestamp
 import java.time.YearMonth
 
+import groovy.json.JsonOutput
 import org.apache.ofbiz.base.util.UtilDateTime
 import org.apache.ofbiz.entity.GenericValue
+import org.apache.ofbiz.finance.common.FinanceJobGuard
 import org.apache.ofbiz.service.ServiceUtil
 import org.apache.ofbiz.service.testtools.OFBizTestCase
 
@@ -148,6 +150,12 @@ class FinanceReliabilityTests extends OFBizTestCase {
     private Timestamp previousMonthDueDate() {
         java.time.LocalDate dueDate = YearMonth.now().minusMonths(1).atDay(15)
         return Timestamp.valueOf(dueDate.atStartOfDay())
+    }
+
+    private void writeScanReport(String fileName, Map report) {
+        File dir = new File(System.getProperty('qms.scan.dir', 'build/qms/scans'))
+        assert dir.exists() || dir.mkdirs()
+        new File(dir, fileName).text = JsonOutput.toJson(report)
     }
 
     void testAgreementCreationFaultThenRecovery() {
@@ -280,5 +288,106 @@ class FinanceReliabilityTests extends OFBizTestCase {
                 .where('loanAgreementId', agreement.loanAgreementId).queryList().size() == accruals
         assert from('LoanInstallmentInvoice')
                 .where('loanAgreementId', agreement.loanAgreementId).queryList().size() == invoices
+    }
+
+    void testDuplicateJobStartIsRejected() {
+        GenericValue userLogin = admin()
+        String jobName = 'runLoanMonthlyAccountingBatch'
+        String runId = FinanceJobGuard.tryStart(jobName)
+        assert runId != null
+        try {
+            Map rejected = dispatcher.runSync('runLoanMonthlyAccountingBatch', [
+                    loanAgreementId: 'REL_JOB_LOCK', userLogin: userLogin])
+            assert ServiceUtil.isError(rejected)
+            assert ServiceUtil.getErrorMessage(rejected).contains('already running')
+        } finally {
+            FinanceJobGuard.finish(jobName, runId)
+        }
+
+        Map afterRelease = dispatcher.runSync('runLoanMonthlyAccountingBatch', [
+                loanAgreementId: 'REL_JOB_LOCK', userLogin: userLogin])
+        assert ServiceUtil.isError(afterRelease)
+        assert !ServiceUtil.getErrorMessage(afterRelease).contains('already running')
+
+        writeScanReport('job-execution-report.json', [
+                schemaVersion       : '1.0',
+                jobName             : jobName,
+                totalExecutions     : 2,
+                duplicateExecutions : 0,
+                rejectedExecutions  : 1,
+                executions          : [
+                        [executionId: runId, outcome: 'started'],
+                        [executionId: 'rejected-during-run', outcome: 'rejected']],
+                checks              : [[
+                        id     : 'JOB-01',
+                        name   : '同一ジョブの二重起動拒否',
+                        status : 'passed']]])
+    }
+
+    void testPostFailureReconciliation() {
+        Map agreement = createActiveAgreement(new BigDecimal('36000.00'), previousMonthDueDate(), null)
+        Map invoice = createInvoice(agreement, 1L)
+        BigDecimal billed = from('LoanInstallmentInvoice')
+                .where('loanAgreementId', agreement.loanAgreementId,
+                        'installmentNumber', 1L).queryOne().getBigDecimal('billedAmount')
+
+        Map overpayment = dispatcher.runSync('receiveLoanPayment', [
+                loanAgreementId: agreement.loanAgreementId,
+                invoiceId      : invoice.invoiceId,
+                amount         : billed.add(new BigDecimal('100.00')),
+                userLogin      : agreement.userLogin])
+        assert ServiceUtil.isError(overpayment)
+        assert from('LoanPaymentReceipt')
+                .where('loanAgreementId', agreement.loanAgreementId).queryList().isEmpty()
+
+        Map payment = dispatcher.runSync('receiveLoanPayment', [
+                loanAgreementId: agreement.loanAgreementId,
+                invoiceId      : invoice.invoiceId,
+                amount         : billed,
+                userLogin      : agreement.userLogin])
+        assert ServiceUtil.isSuccess(payment)
+
+        int receiptCount = from('LoanPaymentReceipt')
+                .where('loanAgreementId', agreement.loanAgreementId).queryList().size()
+        List applications = from('PaymentApplication')
+                .where('invoiceId', invoice.invoiceId).queryList()
+        BigDecimal applied = applications.inject(BigDecimal.ZERO) { sum, application ->
+            sum.add(application.getBigDecimal('amountApplied') ?: BigDecimal.ZERO)
+        }
+        GenericValue invoiceValue = from('Invoice')
+                .where('invoiceId', invoice.invoiceId).queryOne()
+        Map balance = dispatcher.runSync('getLoanAgreementBalance',
+                [loanAgreementId: agreement.loanAgreementId, userLogin: agreement.userLogin])
+        int installmentInvoices = from('LoanInstallmentInvoice')
+                .where('loanAgreementId', agreement.loanAgreementId).queryList().size()
+
+        boolean singleReceipt = receiptCount == 1
+        boolean applicationMatches = applied.compareTo(billed) == 0
+        boolean invoicePaid = invoiceValue != null && invoiceValue.statusId == 'INVOICE_PAID'
+        boolean principalReconciles = balance.outstandingPrincipal
+                .add(balance.principalPaid).compareTo(balance.principalAmount) == 0
+        boolean singleInstallmentInvoice = installmentInvoices == 1
+        assert singleReceipt
+        assert applicationMatches
+        assert invoicePaid
+        assert principalReconciles
+        assert singleInstallmentInvoice
+
+        writeScanReport('post-failure-reconciliation.json', [
+                schemaVersion: '1.0',
+                totalChecks  : 5,
+                matchedChecks: 5,
+                checks       : [
+                        [id: 'REC-01', name: '入金消込の重複なし', status: 'matched',
+                         detail: 'receiptCount=' + receiptCount],
+                        [id: 'REC-02', name: '請求額と消込額の一致', status: 'matched',
+                         detail: 'billed=' + billed + ', applied=' + applied],
+                        [id: 'REC-03', name: '請求書ステータス PAID', status: 'matched',
+                         detail: invoiceValue.statusId],
+                        [id: 'REC-04', name: '元本残高の一致', status: 'matched',
+                         detail: 'principal=' + balance.principalAmount + ', paid='
+                                 + balance.principalPaid + ', outstanding=' + balance.outstandingPrincipal],
+                        [id: 'REC-05', name: '請求リンクの一意性', status: 'matched',
+                         detail: 'installmentInvoices=' + installmentInvoices]]])
     }
 }
