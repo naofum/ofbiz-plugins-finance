@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+<service-eca xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="https://ofbiz.apache.org/dtds/service-eca.xsd">
+    <!-- SEC-03: audit every state-changing finance service at commit. -->
+    <eca service="acceptLeaseAgreement" event="commit">
+        <set field-name="auditServiceName" value="acceptLeaseAgreement"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="addFinanceContractParty" event="commit">
+        <set field-name="auditServiceName" value="addFinanceContractParty"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="backfillFinanceContractParties" event="commit">
+        <set field-name="auditServiceName" value="backfillFinanceContractParties"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="billLeaseReLease" event="commit">
+        <set field-name="auditServiceName" value="billLeaseReLease"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="cancelLeaseMaintenance" event="commit">
+        <set field-name="auditServiceName" value="cancelLeaseMaintenance"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="cancelLeaseReLease" event="commit">
+        <set field-name="auditServiceName" value="cancelLeaseReLease"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="completeLeaseAgreement" event="commit">
+        <set field-name="auditServiceName" value="completeLeaseAgreement"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="completeLeaseMaintenance" event="commit">
+        <set field-name="auditServiceName" value="completeLeaseMaintenance"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="createFinanceContractTask" event="commit">
+        <set field-name="auditServiceName" value="createFinanceContractTask"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="createLeaseInstallmentInvoice" event="commit">
+        <set field-name="auditServiceName" value="createLeaseInstallmentInvoice"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="createLeaseMaintenance" event="commit">
+        <set field-name="auditServiceName" value="createLeaseMaintenance"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="createLeaseMaintPlan" event="commit">
+        <set field-name="auditServiceName" value="createLeaseMaintPlan"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="createLeaseModification" event="commit">
+        <set field-name="auditServiceName" value="createLeaseModification"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="createLeaseReLease" event="commit">
+        <set field-name="auditServiceName" value="createLeaseReLease"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="createLoanDunningNotice" event="commit">
+        <set field-name="auditServiceName" value="createLoanDunningNotice"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="createLoanInstallmentInvoice" event="commit">
+        <set field-name="auditServiceName" value="createLoanInstallmentInvoice"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="createLoanInstallmentInvoiceInternal" event="commit">
+        <set field-name="auditServiceName" value="createLoanInstallmentInvoiceInternal"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="createLoanModification" event="commit">
+        <set field-name="auditServiceName" value="createLoanModification"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="createLoanPrepayment" event="commit">
+        <set field-name="auditServiceName" value="createLoanPrepayment"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="depreciateLeaseAssets" event="commit">
+        <set field-name="auditServiceName" value="depreciateLeaseAssets"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="disposeLeaseAsset" event="commit">
+        <set field-name="auditServiceName" value="disposeLeaseAsset"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="endLeaseMaintPlan" event="commit">
+        <set field-name="auditServiceName" value="endLeaseMaintPlan"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="expireFinanceContractParty" event="commit">
+        <set field-name="auditServiceName" value="expireFinanceContractParty"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="generateLeasePublicChargeDeclarations" event="commit">
+        <set field-name="auditServiceName" value="generateLeasePublicChargeDeclarations"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="migrateLeasePropertyTaxData" event="commit">
+        <set field-name="auditServiceName" value="migrateLeasePropertyTaxData"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="payLeaseAssetPurchase" event="commit">
+        <set field-name="auditServiceName" value="payLeaseAssetPurchase"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="processLeaseReLeases" event="commit">
+        <set field-name="auditServiceName" value="processLeaseReLeases"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="receiveLeaseAdvance" event="commit">
+        <set field-name="auditServiceName" value="receiveLeaseAdvance"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="receiveLeasePayment" event="commit">
+        <set field-name="auditServiceName" value="receiveLeasePayment"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="receiveLoanPayment" event="commit">
+        <set field-name="auditServiceName" value="receiveLoanPayment"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="recognizeLeaseProfit" event="commit">
+        <set field-name="auditServiceName" value="recognizeLeaseProfit"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="recordLeaseAssetPurchase" event="commit">
+        <set field-name="auditServiceName" value="recordLeaseAssetPurchase"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="recordLeasePublicChargePayment" event="commit">
+        <set field-name="auditServiceName" value="recordLeasePublicChargePayment"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="resolveLeasePublicChargeEstimate" event="commit">
+        <set field-name="auditServiceName" value="resolveLeasePublicChargeEstimate"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="returnLeaseAsset" event="commit">
+        <set field-name="auditServiceName" value="returnLeaseAsset"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="reverseLeaseAcceptance" event="commit">
+        <set field-name="auditServiceName" value="reverseLeaseAcceptance"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="reverseLeaseModification" event="commit">
+        <set field-name="auditServiceName" value="reverseLeaseModification"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="reverseLeaseTermination" event="commit">
+        <set field-name="auditServiceName" value="reverseLeaseTermination"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="reverseLoanAgreement" event="commit">
+        <set field-name="auditServiceName" value="reverseLoanAgreement"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="reverseLoanModification" event="commit">
+        <set field-name="auditServiceName" value="reverseLoanModification"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="reverseLoanPrepayment" event="commit">
+        <set field-name="auditServiceName" value="reverseLoanPrepayment"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="runLateFeeAccrual" event="commit">
+        <set field-name="auditServiceName" value="runLateFeeAccrual"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="runLateFeeAccrualInternal" event="commit">
+        <set field-name="auditServiceName" value="runLateFeeAccrualInternal"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="runLeaseAgreementMonthlyAccounting" event="commit">
+        <set field-name="auditServiceName" value="runLeaseAgreementMonthlyAccounting"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="runLeaseExpiryBatch" event="commit">
+        <set field-name="auditServiceName" value="runLeaseExpiryBatch"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="runLeaseMaintScheduleBatch" event="commit">
+        <set field-name="auditServiceName" value="runLeaseMaintScheduleBatch"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="runLeaseMonthlyAccountingBatch" event="commit">
+        <set field-name="auditServiceName" value="runLeaseMonthlyAccountingBatch"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="runLoanDelinquencyBatch" event="commit">
+        <set field-name="auditServiceName" value="runLoanDelinquencyBatch"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="runLoanMonthlyAccountingBatch" event="commit">
+        <set field-name="auditServiceName" value="runLoanMonthlyAccountingBatch"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="runMonthlyInterestAccrual" event="commit">
+        <set field-name="auditServiceName" value="runMonthlyInterestAccrual"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="runMonthlyInterestAccrualInternal" event="commit">
+        <set field-name="auditServiceName" value="runMonthlyInterestAccrualInternal"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="setFinanceContractParent" event="commit">
+        <set field-name="auditServiceName" value="setFinanceContractParent"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="setLeaseAssetPublicChargeAttributes" event="commit">
+        <set field-name="auditServiceName" value="setLeaseAssetPublicChargeAttributes"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="settleLeaseAdvances" event="commit">
+        <set field-name="auditServiceName" value="settleLeaseAdvances"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="splitLeaseAgreement" event="commit">
+        <set field-name="auditServiceName" value="splitLeaseAgreement"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="splitLeaseAgreementAsset" event="commit">
+        <set field-name="auditServiceName" value="splitLeaseAgreementAsset"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="terminateLeaseAgreement" event="commit">
+        <set field-name="auditServiceName" value="terminateLeaseAgreement"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+    <eca service="transferLeaseOwnership" event="commit">
+        <set field-name="auditServiceName" value="transferLeaseOwnership"/>
+        <action service="financeAuditEvent" mode="sync"/>
+    </eca>
+</service-eca>

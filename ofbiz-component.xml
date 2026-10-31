@@ -73,6 +73,7 @@ under the License.
     <service-resource type="model" loader="main" location="servicedef/services_step6.xml"/>
     <service-resource type="model" loader="main" location="servicedef/services_step7.xml"/>
     <service-resource type="model" loader="main" location="servicedef/services_lease.xml"/>
+    <service-resource type="eca" loader="main" location="servicedef/finance-audit-ecas.xml"/>
 
     <!-- test suite -->
     <test-suite loader="main" location="testdef/financetests.xml"/>

@@ -33,6 +33,12 @@ under the License.
         <attribute name="hasPermission" type="Boolean" mode="OUT" optional="true"/>
         <attribute name="failMessage" type="String" mode="OUT" optional="true"/>
     </service>
+    <service name="financeAuditEvent" engine="java" auth="false"
+            location="org.apache.ofbiz.finance.common.FinanceAuditServices" invoke="logAuditEvent">
+        <description>SEC-03: structured audit event emitted by state-changing service ECAs</description>
+        <attribute name="auditServiceName" type="String" mode="IN" optional="true"/>
+        <attribute name="userLogin" type="GenericValue" mode="IN" optional="true"/>
+    </service>
     <service name="getFinanceCustomerSummary" engine="groovy"
             location="component://finance/groovyScripts/GetFinanceCustomerSummary.groovy" invoke="" auth="true">
         <description>Customer-level summary across loan and lease contracts: contracts, active exposure,
