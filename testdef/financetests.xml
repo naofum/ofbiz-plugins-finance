@@ -34,6 +34,10 @@ under the License.
         <junit-test-suite class-name="org.apache.ofbiz.finance.test.FinanceReliabilityTests"/>
     </test-case>
 
+    <test-case case-name="finance-authorization-tests">
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.FinanceAuthorizationTests"/>
+    </test-case>
+
     <test-case case-name="loan-status-transition-tests">
         <junit-test-suite class-name="org.apache.ofbiz.finance.test.LoanStatusTransitionTests"/>
     </test-case>
