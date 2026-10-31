@@ -390,4 +390,41 @@ class FinanceReliabilityTests extends OFBizTestCase {
                         [id: 'REC-05', name: '請求リンクの一意性', status: 'matched',
                          detail: 'installmentInvoices=' + installmentInvoices]]])
     }
+
+    void testBatchDurationMetrics() {
+        Map agreement = createActiveAgreement(new BigDecimal('36000.00'), previousMonthDueDate(), null)
+        java.time.LocalDate dueDay = YearMonth.now().minusMonths(1).atDay(15)
+        Timestamp processingDate = Timestamp.valueOf(
+                dueDay.withDayOfMonth(dueDay.lengthOfMonth()).atStartOfDay())
+        List samples = []
+        5.times { index ->
+            long started = System.nanoTime()
+            Map result = dispatcher.runSync('runLoanMonthlyAccountingBatch', [
+                    processingDate : processingDate,
+                    loanAgreementId: agreement.loanAgreementId,
+                    userLogin      : agreement.userLogin])
+            long durationMs = (System.nanoTime() - started) / 1_000_000L
+            assert ServiceUtil.isSuccess(result)
+            samples << [runId                 : 'run-' + (index + 1),
+                        durationMs            : durationMs,
+                        processedAgreementCount: result.processedAgreementCount,
+                        createdInvoiceCount   : result.createdInvoiceCount,
+                        createdAccrualCount   : result.createdAccrualCount]
+        }
+        List sorted = samples*.durationMs.sort()
+        int index = Math.max(0, (int) Math.ceil(0.95d * sorted.size()) - 1)
+        double p95Seconds = ((Number) sorted[index]).doubleValue() / 1000.0d
+        double windowMinutes = 480.0d
+        assert p95Seconds / 60.0d <= windowMinutes
+
+        writeScanReport('batch-metrics.json', [
+                schemaVersion: '1.0',
+                batchName    : 'runLoanMonthlyAccountingBatch',
+                scope        : 'loan',
+                sampleCount  : samples.size(),
+                p95Seconds   : p95Seconds,
+                windowMinutes: windowMinutes,
+                windowPassed : true,
+                samples      : samples])
+    }
 }
