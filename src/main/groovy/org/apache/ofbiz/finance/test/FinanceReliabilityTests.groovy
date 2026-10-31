@@ -427,4 +427,45 @@ class FinanceReliabilityTests extends OFBizTestCase {
                 windowPassed : true,
                 samples      : samples])
     }
+
+    void testFinancialContractReconciliation() {
+        Map created = createActiveAgreement(new BigDecimal('36000.00'), previousMonthDueDate(), null)
+        GenericValue agreement = from('LoanAgreement')
+                .where('loanAgreementId', created.loanAgreementId).queryOne()
+        GenericValue contract = from('FinanceContract')
+                .where('financeContractId', agreement.financeContractId).queryOne()
+        assert contract != null
+
+        List schedule = from('LoanAgreementRepaymentSchedule')
+                .where('loanAgreementId', agreement.loanAgreementId).queryList()
+        long revision = schedule*.scheduleRevisionNumber.max() as long
+        BigDecimal principalSum = schedule.findAll { it.scheduleRevisionNumber == revision }
+                .inject(BigDecimal.ZERO) { sum, row ->
+                    sum.add(row.getBigDecimal('principalAmount') ?: BigDecimal.ZERO)
+                }
+
+        boolean contractExists = contract != null && agreement.financeContractId != null
+        boolean partyMatches = contract.customerPartyId == agreement.borrowerPartyId
+        boolean amountMatches = contract.principalAmount.compareTo(agreement.principalAmount) == 0
+        boolean statusMatches = contract.statusId == 'FINCTR_ACTIVE'
+                && agreement.statusId == 'LOANAGR_ACTIVE'
+        boolean scheduleMatches = principalSum.compareTo(agreement.principalAmount) == 0
+        BigDecimal amountDifference = principalSum.subtract(contract.principalAmount).abs()
+        int mismatches = [contractExists, partyMatches, amountMatches, statusMatches, scheduleMatches]
+                .count { !it }
+        assert mismatches == 0
+        assert amountDifference.compareTo(BigDecimal.ZERO) == 0
+
+        writeScanReport('reconciliation.json', [
+                schemaVersion  : '1.0',
+                totalChecks    : 5,
+                mismatchCount  : mismatches,
+                amountDifference: amountDifference,
+                checks         : [
+                        [id: 'REC-DQ-01', name: '共通契約台帳の存在', status: contractExists ? 'matched' : 'mismatched'],
+                        [id: 'REC-DQ-02', name: '契約当事者の一致', status: partyMatches ? 'matched' : 'mismatched'],
+                        [id: 'REC-DQ-03', name: '契約金額の一致', status: amountMatches ? 'matched' : 'mismatched'],
+                        [id: 'REC-DQ-04', name: '契約ステータスの一致', status: statusMatches ? 'matched' : 'mismatched'],
+                        [id: 'REC-DQ-05', name: '返済表元本合計の一致', status: scheduleMatches ? 'matched' : 'mismatched']]])
+    }
 }
