@@ -47,6 +47,8 @@ public interface LeaseRevenueStrategy {
     String GL_TAX_PAYABLE = "LEASE_TAX_PAYABLE";
     String GL_TAX_RECEIVABLE = "LEASE_TAX_RECEIVABLE";
     String GL_COMPONENT_REVENUE = "LEASE_COMP_REVENUE";
+    /** STEP L22-C: generic clearing account for a lease acquired with an opening investment. */
+    String GL_OPENING_CLEARING = "LEASE_OPEN_CLEARING";
     /** STEP L12: operating lease accounts. */
     String GL_OPER_ASSET = "LEASE_OPER_ASSET";
     String GL_OPER_ACCUM_DEPR = "LEASE_OPER_ACCUM_DEP";
@@ -78,10 +80,19 @@ public interface LeaseRevenueStrategy {
         return false;
     }
 
+    /**
+     * True when acceptance requires a purchase record for every asset. The generic
+     * opening-investment mode accepts an existing net investment instead.
+     */
+    default boolean requiresPurchase() {
+        return true;
+    }
+
     /** Strategies by revenue method enumId. */
     Map<String, LeaseRevenueStrategy> REGISTRY = UtilMisc.toMap(
             LeaseProductHelper.REV_AT_START, new AtStart(),
-            LeaseProductHelper.REV_OPERATING, new Operating());
+            LeaseProductHelper.REV_OPERATING, new Operating(),
+            LeaseProductHelper.REV_OPENING, new OpeningInvestment());
 
     /**
      * Operating lease (STEP L12): the asset is the lessor's leased fixed asset
@@ -186,6 +197,71 @@ public interface LeaseRevenueStrategy {
             lines.add(new FinanceGlHelper.Line(GL_DEFERRED_PROFIT, forward, abs));
             lines.add(new FinanceGlHelper.Line(GL_PROFIT_RELEASE, !forward, abs));
             return lines;
+        }
+
+        private static BigDecimal nz(BigDecimal v) {
+            return v == null ? BigDecimal.ZERO : v;
+        }
+    }
+
+    /**
+     * STEP L22-C: generic opening investment (sublease or acquired lease portfolio).
+     * The lessor already holds a net investment acquired from another lessor; there is
+     * no asset purchase and no sales / cost of sales at the start.
+     *
+     * <pre>
+     *   Dr lease investment / receivable   total lease payments
+     *   Cr opening investment clearing     opening principal (net investment)
+     *   Cr deferred lease profit           total lease payments - opening principal
+     * </pre>
+     *
+     * The bridge of a sublease debits the clearing account, credits the head-lease
+     * right-of-use asset and books the gain / loss. The monthly release of the
+     * deferred lease profit is the interest income of the sublease.
+     */
+    final class OpeningInvestment implements LeaseRevenueStrategy {
+        @Override
+        public List<FinanceGlHelper.Line> startEntries(GenericValue agreement) {
+            BigDecimal totalLease = nz(agreement.getBigDecimal("totalLeaseAmount"));
+            BigDecimal opening = agreement.getBigDecimal("openingPrincipal");
+            if (opening == null) {
+                opening = nz(agreement.getBigDecimal("acquisitionCost"));
+            }
+            if (opening.signum() < 0) {
+                opening = BigDecimal.ZERO;
+            }
+            if (opening.compareTo(totalLease) > 0) {
+                opening = totalLease;
+            }
+            BigDecimal deferred = totalLease.subtract(opening);
+            String asset = assetAccountType(agreement);
+            List<FinanceGlHelper.Line> lines = new ArrayList<>();
+            lines.add(new FinanceGlHelper.Line(asset, true, totalLease));
+            lines.add(new FinanceGlHelper.Line(GL_OPENING_CLEARING, false, opening));
+            if (deferred.signum() != 0) {
+                lines.add(new FinanceGlHelper.Line(GL_DEFERRED_PROFIT, false, deferred));
+            }
+            return lines;
+        }
+
+        @Override
+        public String billingCreditAccountType(GenericValue agreement) {
+            return assetAccountType(agreement);
+        }
+
+        @Override
+        public List<FinanceGlHelper.Line> recognitionEntries(GenericValue agreement, BigDecimal amount) {
+            boolean forward = amount.signum() >= 0;
+            BigDecimal abs = amount.abs();
+            List<FinanceGlHelper.Line> lines = new ArrayList<>();
+            lines.add(new FinanceGlHelper.Line(GL_DEFERRED_PROFIT, forward, abs));
+            lines.add(new FinanceGlHelper.Line(GL_PROFIT_RELEASE, !forward, abs));
+            return lines;
+        }
+
+        @Override
+        public boolean requiresPurchase() {
+            return false;
         }
 
         private static BigDecimal nz(BigDecimal v) {

@@ -46,6 +46,8 @@ public final class LeaseProductHelper {
 
     public static final String TIMING_ADVANCE = "LEASE_PAY_ADVANCE";
     public static final String REV_AT_START = "LEASE_REV_AT_START";
+    /** STEP L22-C: start from an opening investment acquired from another lessor. */
+    public static final String REV_OPENING = "LEASE_REV_OPENING";
     /** STEP L12: operating lease (lease revenue at billing, depreciation of the leased asset). */
     public static final String REV_OPERATING = "LEASE_REV_OPERATING";
 

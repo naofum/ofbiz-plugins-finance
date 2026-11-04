@@ -317,16 +317,18 @@ public final class LeaseAcquisitionServices {
             List<GenericValue> assets = EntityQuery.use(delegator).from("LeaseAgreementAsset")
                     .where("leaseAgreementId", leaseAgreementId).queryList();
             Timestamp latestPurchase = null;
-            for (GenericValue asset : assets) {
-                GenericValue purchase = EntityQuery.use(delegator).from("LeaseAssetPurchase")
-                        .where("leaseAgreementId", leaseAgreementId, "assetSeqId", asset.getString("assetSeqId")).queryOne();
-                if (purchase == null) {
-                    return error("FinanceLeaseAcceptRequiresPurchase", UtilMisc.toMap("assetSeqId",
-                            asset.getString("assetSeqId")), locale);
-                }
-                Timestamp pd = purchase.getTimestamp("purchaseDate");
-                if (latestPurchase == null || pd.after(latestPurchase)) {
-                    latestPurchase = pd;
+            if (strategy.requiresPurchase()) {
+                for (GenericValue asset : assets) {
+                    GenericValue purchase = EntityQuery.use(delegator).from("LeaseAssetPurchase")
+                            .where("leaseAgreementId", leaseAgreementId, "assetSeqId", asset.getString("assetSeqId")).queryOne();
+                    if (purchase == null) {
+                        return error("FinanceLeaseAcceptRequiresPurchase", UtilMisc.toMap("assetSeqId",
+                                asset.getString("assetSeqId")), locale);
+                    }
+                    Timestamp pd = purchase.getTimestamp("purchaseDate");
+                    if (latestPurchase == null || pd.after(latestPurchase)) {
+                        latestPurchase = pd;
+                    }
                 }
             }
             Timestamp acceptanceDate = context.get("acceptanceDate") != null

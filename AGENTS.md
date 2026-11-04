@@ -25,6 +25,7 @@
 - 人が行う作業（満了時の返還・引取り、督促活動、保守作業 等）は core の `WorkEffort` でタスク化し、共通層の `FinanceContractWorkEffort` で契約に紐付ける（STEP L7〜、`plugins/finance/REQUIREMENTS_LEASE.md` 3.5）。WorkEffort の状態は作業の完了だけを表し、業務STATUSを変えない（業務サービスの結果としてタスクを完了にする）。タスクの自動作成は契約×作業種別×きっかけごとに1件（冪等）。バッチの定期実行は WorkEffort ではなくジョブスケジューラで行う。
 - 契約の取引先（役割・持分・期間）は共通層の `FinanceContractParty`、基本契約と個別契約の関係は `FinanceContract.parentFinanceContractId` で表す（STEP L10a、`plugins/finance/SPEC_COMMON.md` 10 章）。契約作成時は `FinanceContractHelper.createContract` の貸手組織つきの版を使い、顧客と貸手組織を 100% で登録する。役割は `FIN_CTR_ROLE` 配下の `RoleType` だけを使い、契約種別ごとの役割は `FinanceContractAdapter` が返す。既存の業務処理（請求・与信・延滞・税）は各層の取引先列を読み続け、土台を読むように切り替えるときは、その STEP の仕様書に記録する。
 - 期日の営業日調整（STEP L15b、`SPEC_COMMON.md` 12 章）は、商品のカレンダー（`FinancialProductCalendar` → `finance.properties` の `business.calendar.ids` → 土日のみ）を `FinanceBusinessCalendar` で読み、`BusinessDayCalculator.adjust(…, calendar)` に渡す。カレンダーは core `TechDataCalendar`（曜日の定義と例外日）で、どれか 1 つでも休みなら休業日。新しく表を作る処理（見積・検収・条件変更・繰上返済）を追加するときは、カレンダーを渡す形を使う。既存の確定表の期日は計算し直さない。利息・リースの期間は暦日のまま。
+- 開始時投資額モード（STEP L22-C、`SPEC_LEASE.md`）は、物件を購入せず既存のリース投資資産を引き継ぐ汎用の追加拡張。`LEASE_REV_OPENING` の `OpeningInvestment` だけ `requiresPurchase()` が false を返し、`acceptLeaseAgreement` は購入記録を要求しない。既存の第1法・オペレーティングの分岐は変えない。sublease 専用の依存や lessee への参照は入れない。
 
 ## Loan Layer Rules（ローン層）
 - LoanApplicationは作成時に必ず `LOANAPP_RECEIVED`。内容更新はRECEIVED中だけに限定し、状態変更は専用ステータス遷移サービスのみを使用する。

@@ -88,7 +88,7 @@ Apache OFBiz 上に構築する独立ファイナンスモジュール（`plugin
 | `FinancialProductType` | `LEASE`（親）、`LEASE_FIN_TRANSFER`（所有権移転）、`LEASE_FIN_NONTRANS`（所有権移転外）、`LEASE_OPERATING`（後続 STEP） |
 | `LEASE_CLASS` | `LEASE_CLS_FIN_TRANS` / `LEASE_CLS_FIN_NONTR` / `LEASE_CLS_OPERATING` |
 | `LEASE_PAY_TIMING` | `LEASE_PAY_ADVANCE`（前払）/ `LEASE_PAY_ARREARS`（後払） |
-| `LEASE_REV_METHOD` | `LEASE_REV_AT_START`（第1法）のみ。第3法は戦略クラスの実装時に追加する |
+| `LEASE_REV_METHOD` | `LEASE_REV_AT_START`（第1法）、`LEASE_REV_OPERATING`（オペレーティング）、`LEASE_REV_OPENING`（STEP L22-C: 開始時投資額。転貸・リース債権の取得） |
 | `LEASE_APP_STATUS` | `LEASEAPP_RECEIVED` → `SUBMITTED` → `APPROVED` / `REJECTED` → `CONTRACTED`、RECEIVED・SUBMITTED から `CANCELLED`、APPROVED から `REJECTED` |
 
 ID 列は VARCHAR(20) のため、要件書の `LEASE_FINANCE_NON_TRANSFER` 等は 20 文字以内に短縮した。
@@ -1712,6 +1712,24 @@ L1〜L11 と同じで、契約の収益計上方法（`LeaseRevenueStrategy`）�
 - **元の契約の延滞・遅延損害金**：分割済の契約の延滞は請求済みの回だけ。遅延損害金・督促は元の契約で続ける。
 - **前受金の振替の支払方法**：返還・受領とも `EFT_ACCOUNT`（現預金の同じ科目に借方・貸方）。
 - **公租公課の申告の年度途中の分割**：賦課期日に有効な契約（新しい契約）で申告する。分割前の年度の申告は元の契約の明細のまま。
+
+---
+
+## STEP L22-C — 開始時投資額モード（2026-11-04）
+
+lessee / finance の転貸リース橋渡し（`plugins/leasesublease`）が、物件を購入せずに既存のリース投資資産を引き継いで転貸を開始できるようにする、汎用の追加拡張。sublease 専用ではなく、リース債権のポートフォリオ取得にも使える。
+
+- `LEASE_REV_METHOD` に `LEASE_REV_OPENING` を追加した。
+- `LeaseRevenueStrategy.OpeningInvestment` を追加した。開始仕訳は次のとおり。
+  - 借：リース投資資産（`LEASE_INVESTMENT` / 所有権移転なら `LEASE_RECEIVABLE`） 総リース料
+  - 貸：開始時投資額の消去（`LEASE_OPEN_CLEARING`） 開始時元本（`openingPrincipal`、なければ取得価額）
+  - 貸：繰延リース利益（`LEASE_DEFER_PROFIT`） 総リース料 − 開始時元本
+  - 売上・売上原価・固定資産の仕訳は作らない。
+- `LeaseRevenueStrategy.requiresPurchase()` を追加し、既定は `true`。`OpeningInvestment` だけ `false` を返す。`acceptLeaseAgreement` は `requiresPurchase()` が false のとき、物件の購入記録（`LeaseAssetPurchase`）を要求しない。既存の第1法・オペレーティングの動作は変えない。
+- 開始後の請求・入金・繰延リース利益の戻入は、既存の finance の処理をそのまま使う。リース投資資産は請求で減り、繰延リース利益は利息法で収益に戻る。
+- 転貸の橋渡しは、`openingPrincipal` を開始時投資額として設定し、finance の `acceptLeaseAgreement` を呼ぶ。橋渡し側の使用権資産の消去・損益の仕訳は `SUBLEASE_RECLASS` で計上し、`LEASE_OPEN_CLEARING` を借方に立てて finance の開始仕訳と相殺する。
+- `LEASE_OPEN_CLEARING` は 20 文字制限に収めるため `LEASE_OPENING_CLEARING` から短縮した。`FinanceLeaseTypeData.xml` に GL 科目の種類、`FinanceLeaseDemoData.xml` とテストデータに Company の割当を追加した。
+- 検証：`compileJava compileGroovy` 成功、seed 投入成功。`plugins/leasesublease` のテストで、`LEASE_REV_OPENING` の契約を `acceptLeaseAgreement` で開始し、購入記録なしで開始仕訳が作られること、橋渡しの ROU 消去仕訳が貸借一致することを確認した（`leasesubleasetests` tests=6 / errors=0 / failures=0）。finance の全テストスイートは実行時間の都合で再実行していないが、既存の第1法・オペレーティングの分岐は変更していない。
 
 ---
 

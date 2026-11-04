@@ -45,6 +45,7 @@ under the License.
     <Enumeration description="Sales and cost of sales at lease start (第1法)" enumCode="AT_START" enumId="LEASE_REV_AT_START" sequenceId="01" enumTypeId="LEASE_REV_METHOD"/>
     <!-- STEP L12: operating lease (lease revenue at billing, lease-term straight-line depreciation). -->
     <Enumeration description="Operating lease: lease revenue at billing, depreciation (オペレーティング)" enumCode="OPERATING" enumId="LEASE_REV_OPERATING" sequenceId="02" enumTypeId="LEASE_REV_METHOD"/>
+    <Enumeration description="Opening investment acquired from another lessor (sublease / portfolio acquisition)" enumCode="OPENING" enumId="LEASE_REV_OPENING" sequenceId="03" enumTypeId="LEASE_REV_METHOD"/>
 
     <!-- ============ Lease application status ============ -->
     <StatusType description="Lease Application" hasTable="N" statusTypeId="LEASE_APP_STATUS"/>
@@ -102,6 +103,7 @@ under the License.
     <GlAccountType description="Lease investment asset (finance lease, no ownership transfer)" glAccountTypeId="LEASE_INVESTMENT" hasTable="N" parentTypeId="CURRENT_ASSET"/>
     <GlAccountType description="Lease receivable (finance lease, ownership transfer)" glAccountTypeId="LEASE_RECEIVABLE" hasTable="N" parentTypeId="CURRENT_ASSET"/>
     <GlAccountType description="Lease asset suspense (purchased, not yet started)" glAccountTypeId="LEASE_ASSET_SUSPENSE" hasTable="N" parentTypeId="CURRENT_ASSET"/>
+    <GlAccountType description="Lease opening investment clearing (acquired lease / sublease)" glAccountTypeId="LEASE_OPEN_CLEARING" hasTable="N" parentTypeId="BALANCE_ACCOUNT"/>
     <GlAccountType description="Deferred lease profit" glAccountTypeId="LEASE_DEFER_PROFIT" hasTable="N"/>
     <GlAccountType description="Lease sales" glAccountTypeId="LEASE_SALES" hasTable="N" parentTypeId="SALES_ACCOUNT"/>
     <GlAccountType description="Lease cost of sales" glAccountTypeId="LEASE_COST_OF_SALES" hasTable="N" parentTypeId="COGS_ACCOUNT"/>
