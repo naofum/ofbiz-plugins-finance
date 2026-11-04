@@ -8,7 +8,7 @@
 - 審査（与信審査）の拡張は `REQUIREMENTS_UNDERWRITING.md`・`SPEC_UNDERWRITING.md`（STEP U0〜U9、共通層 `org.apache.ofbiz.finance.common.underwriting`）。既存の `LoanUnderwriting` と状態遷移はそのまま使い、審査の設定がない商品は手入力の審査で動く。最終の判断は人が行い、AI の出力を判断の根拠・否決の理由にしない。
 - Web 申込・顧客ポータルは別プラグイン `efinance` として作る予定で、要件・設計は `REQUIREMENTS_EFINANCE.md`・`SPEC_EFINANCE.md`（STEP W0〜W9）。efinance は finance の公開サービスを呼び（業務の状態は finance の状態遷移サービスだけが変える）、ecommerce には依存しない。finance は efinance を参照しない。
 - ALM（資産負債管理）は別プラグイン `alm` として作る予定で、要件・設計は `REQUIREMENTS_ALM.md`・`SPEC_ALM.md`（alm を作るまで本プラグインに置く）。alm は finance の共通層だけを使い、finance は alm を参照しない。
-- リース借手（一般の事業会社）向けは別プラグイン `lessee` として作る予定で、要件・設計は `REQUIREMENTS_LESSEE.md`・`SPEC_LESSEE.md`（lessee を作るまで本プラグインに置く）。lessee は finance に依存しない。転貸リースは lessee と finance の両方に依存する橋渡し（STEP L22）で扱い、finance の「貸手側のみ」の範囲は変えない。
+- リース借手（一般の事業会社）向けは別プラグイン `lessee` として作る予定で、要件・設計は `REQUIREMENTS_LESSEE.md`・`SPEC_LESSEE.md`（lessee を作るまで本プラグインに置く）。lessee は finance に依存しない。転貸リースは lessee と finance の両方に依存する任意の橋渡しプラグイン `leasesublease` で扱う（`plugins/leasesublease/REQUIREMENTS_LEASESUBLEASE.md`・`SPEC_LEASESUBLEASE.md`）。finance の「貸手側のみ」の範囲は変えない。
 - Windows環境では `gradlew.bat` を使用する。
 - リース業務は同一プラグイン内に追加する。プラグイン内は共通層・ローン層・リース層に分け、依存は「ローン層→共通層」「リース層→共通層」のみとする。ローン層とリース層は互いを参照しない（詳細は `REQUIREMENTS_LEASE.md` 1.2）。
 - 層とパッケージ：共通層 `org.apache.ofbiz.finance.common`、ローン層 `org.apache.ofbiz.finance.loan`、リース層 `org.apache.ofbiz.finance.lease`。共通層のJavaはローン層・リース層のクラスをimportしない（契約種別ごとの処理は `FinanceContractAdapter` 経由。実装クラスは `finance.properties` の `contract.adapter.<contractTypeId>` で登録する）。
