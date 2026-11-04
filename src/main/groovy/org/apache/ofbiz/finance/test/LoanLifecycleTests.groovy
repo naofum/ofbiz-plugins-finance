@@ -435,7 +435,7 @@ class LoanLifecycleTests extends OFBizTestCase {
         String appId = 'TEST_LOANAPP_ACCRUAL'
         approveApplication(appId, userLogin)
         approveUnderwriting(appId, userLogin)
-        java.time.LocalDate firstDueDay = java.time.YearMonth.now().minusMonths(1).atDay(15)
+        java.time.LocalDate firstDueDay = java.time.LocalDate.of(2026, 6, 15)
         java.sql.Timestamp firstPaymentDate = java.sql.Timestamp.valueOf(firstDueDay.atStartOfDay())
         java.sql.Timestamp agreementDate = java.sql.Timestamp.valueOf(firstDueDay.minusDays(8).atStartOfDay())
         Map quoteResult = dispatcher.runSync('createLoanQuote', [

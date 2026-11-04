@@ -1729,7 +1729,7 @@ lessee / finance の転貸リース橋渡し（`plugins/leasesublease`）が、�
 - 開始後の請求・入金・繰延リース利益の戻入は、既存の finance の処理をそのまま使う。リース投資資産は請求で減り、繰延リース利益は利息法で収益に戻る。
 - 転貸の橋渡しは、`openingPrincipal` を開始時投資額として設定し、finance の `acceptLeaseAgreement` を呼ぶ。橋渡し側の使用権資産の消去・損益の仕訳は `SUBLEASE_RECLASS` で計上し、`LEASE_OPEN_CLEARING` を借方に立てて finance の開始仕訳と相殺する。
 - `LEASE_OPEN_CLEARING` は 20 文字制限に収めるため `LEASE_OPENING_CLEARING` から短縮した。`FinanceLeaseTypeData.xml` に GL 科目の種類、`FinanceLeaseDemoData.xml` とテストデータに Company の割当を追加した。
-- 検証：`compileJava compileGroovy` 成功、seed 投入成功。`plugins/leasesublease` のテストで、`LEASE_REV_OPENING` の契約を `acceptLeaseAgreement` で開始し、購入記録なしで開始仕訳が作られること、橋渡しの ROU 消去仕訳が貸借一致することを確認した（`leasesubleasetests` tests=6 / errors=0 / failures=0）。finance の全テストスイートは実行時間の都合で再実行していないが、既存の第1法・オペレーティングの分岐は変更していない。
+- 検証：`compileJava compileGroovy` 成功、seed 投入成功。`plugins/leasesublease` のテストで、`LEASE_REV_OPENING` の契約を `acceptLeaseAgreement` で開始し、購入記録なしで開始仕訳が作られること、橋渡しの ROU 消去仕訳が貸借一致することを確認した（`leasesubleasetests` tests=6 / errors=0 / failures=0）。finance の全テストスイート（2026-11-04 19:16）は tests=457 / errors=0 / failures=0。`LoanLifecycleTests` の月初バッチは、実行日が第 2 回の期日より前だと失敗していたため、期日を 2026-06-15・2026-07-15 の固定日にして実行日に依存しないようにした。第1法・オペレーティングの開始分岐は変更していない。
 
 ---
 

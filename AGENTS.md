@@ -76,6 +76,7 @@
 
 - テスト前に通常のOFBizが停止していることを確認する。テスト用OFBizはコマンドが起動・停止する。
 - テスト結果は `runtime/logs/test-results/financetests.xml` で `errors="0"` と `failures="0"` を確認する。
+- テストの日付は実行日に依存させない。期日・処理日は固定日、または実行日より十分に前の日付を使う（例：`LoanLifecycleTests` の月初バッチは 2026-06-15 と 2026-07-15 の固定日）。
 - テスト実行を途中で中断すると、テスト用データが一部残り次回のテストが失敗することがある（例：`TEST_LOANAPP_AGR` の承認済み審査）。失敗時は残存データを確認する（詳細は `SPEC_COMMON.md` 運用メモ）。
 - 新しいseedファイルを追加・登録した場合は、テスト前に `.\gradlew.bat "ofbiz --load-data readers=seed --load-data component=finance"` でseedを投入する（テスト用delegatorは既定DBを共有する）。
 - demoデータを変更した場合は、必要に応じて次を実行して実ロードを確認する。
