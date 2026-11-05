@@ -655,7 +655,7 @@ public interface BpmAdapter {
 
 ## 14. 将来キャッシュフローの部品（STEP L23、設計）
 
-> **状態：設計（未着手）**。2026-10-17 に方針を決定した（ALM の基盤。`REQUIREMENTS_ALM.md`・`SPEC_ALM.md`）。実装後に「実装」「テスト」「検証」を追記する。
+> **状態：実装済み（2026-11-05）**。2026-10-17 に方針を決定した（ALM の基盤。`REQUIREMENTS_ALM.md`・`SPEC_ALM.md`）。実装・テストは 14.6。
 
 ALM（別プラグイン `alm`）が、ローン・リースの契約の将来キャッシュフローを、ローン層・リース層を参照せずに受け取れるように、共通層に読み取り専用の部品を追加する。業務の処理（請求・入金・計上・延滞）は変えない。
 
@@ -724,6 +724,15 @@ public final class FinanceCashFlowProvider {
 - **性能**：契約ごとに表・請求書を読むため、契約数が多いと時間がかかる。alm のバッチは契約のまとまりごとに呼ぶ（`SPEC_ALM.md` 2.2）。必要になったら一括で読む版を追加する。
 - **行動の前提**（繰上返済・中途解約・再リース）は finance では扱わない（契約どおりの値だけを返す）。
 
+### 14.6 実装・テスト（2026-11-05）
+
+- `FinanceCashFlow`（`common`）に 14.2 の項目と `toMap()` を実装した。
+- `FinanceContractAdapter` に既定実装（空リスト）の `projectCashFlows` を追加し、ローン層・リース層の Adapter が実装した。
+- `FinanceCashFlowProvider` に `projectCashFlows`（1 契約）と `contractsWithCashFlows`（基準日に有効な契約。組織・契約種別で絞り込み）を実装し、照会サービス `getFinanceContractCashFlows` を追加した。
+- ローンは請求済みで未回収の請求書（利息 → 元本の順に未回収を配分）と、現在の revision の未請求の回（利息・元本）を返す。リースは請求済みの未回収（元本 → 利息相当額 → 構成要素 → 消費税）、未請求の回、再リース料・規定損害金の未回収、残価、前受リース料・保証金の残高を返す。分割済・中途解約の未請求の回は返さない。
+- `FinanceCashFlowProvider.contractsWithCashFlows` の組織の絞り込みは、Adapter が組織を返せない契約（テスト用の最小契約など）を除外しない。実契約ではローンの `FinAccount.organizationPartyId`、リースの `LeaseAgreement.organizationPartyId` を使う。
+- テスト：`plugins/alm` の `AlmRunTests` が L23 のローン・リースのキャッシュフローをスナップショットし、資金ギャップの合計と一致することを確認した。`almtests` は `errors="0"` / `failures="0"`（2026-11-05）。finance の既存テストへの影響はない（読み取り専用）。
+
 ---
 ## 運用メモ
 
@@ -743,3 +752,8 @@ public final class FinanceCashFlowProvider {
   終了時に取消して与信額に残さない（`LeaseQuoteAgreementTests` の与信テストは毎回新しい借手を作成）。
   L2 の開発中に、旧版のテストが残した `TEST_LESSEE1` の `CreditLine`（説明 `Lease credit test`）2 件を削除した。
   また、ローン申込とリース申込の ID は別の採番なので同じ値になり得る。審査を申込で引くときは `applicationTypeId` も条件にする。
+- **PostgreSQL の `cleanAll`**：`cleanAll` の `cleanData` は Derby の `runtime/data` だけを消し、PostgreSQL の DB は消さない。
+  そのため中断したテストが作った `UserLogin` などは残る。`FinanceAuthorizationTests` の固定ユーザー `SEC01_*` は
+  前回の残存で重複キーになったため、`newUser` で既存の `UserLoginSecurityGroup` / `UserLogin` を削除してから作り直すようにした（2026-11-05）。
+- **テスト結果の見方**：`financetests.xml` の `errors` / `failures` を確認する。テスト実行中に別の Gradle ビルドで
+  Groovy クラスを再生成すると `NoClassDefFoundError` になるため、テストとコンパイルは同時に実行しない。

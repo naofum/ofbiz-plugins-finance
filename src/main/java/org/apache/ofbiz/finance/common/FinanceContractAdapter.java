@@ -20,6 +20,7 @@
 package org.apache.ofbiz.finance.common;
 
 import java.sql.Timestamp;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -101,5 +102,19 @@ public interface FinanceContractAdapter {
     /** STEP L10a: role of the accounting organization in {@code FinanceContractParty}. Default (loan): lender. */
     default String getOrganizationRoleTypeId() {
         return "FIN_LENDER";
+    }
+
+    /**
+     * STEP L23: future cash flows of the agreement as of the given date.
+     *
+     * <p>Read-only. The default returns an empty list so a contract type that has
+     * not implemented the projection does not break the common layer. Loan and
+     * lease adapters return the billed unpaid amount (certainty BILLED) and the
+     * confirmed schedule not billed yet (certainty SCHEDULED) in the contract
+     * currency. Amounts are positive for money flowing to the lessor / lender.
+     */
+    default List<FinanceCashFlow> projectCashFlows(Delegator delegator, GenericValue agreement, Timestamp asOfDate)
+            throws GenericEntityException {
+        return Collections.emptyList();
     }
 }

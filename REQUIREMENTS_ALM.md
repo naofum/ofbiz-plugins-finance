@@ -2,7 +2,7 @@
 
 ローン・リース会社（貸手）の **ALM（Asset Liability Management、資産負債管理）** を、Apache OFBiz の新しいプラグイン `alm` として作るための要件定義。詳細な設計は `SPEC_ALM.md` を正とする。
 
-> **状態：設計（未着手）**。2026-10-17 に方針を決定した。本書と `SPEC_ALM.md` は、alm プラグインを作るまで `plugins/finance/` に置き、作るときに `plugins/alm/` へ移す。
+> **状態：`plugins/alm/` へ移行済み（2026-11-05）**。ALM の実装・テストは `plugins/alm/REQUIREMENTS_ALM.md`・`plugins/alm/SPEC_ALM.md` を正とする。このファイルは finance 側の参照用の控え。
 
 ---
 

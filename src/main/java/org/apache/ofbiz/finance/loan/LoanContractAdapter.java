@@ -26,8 +26,10 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.ofbiz.accounting.invoice.InvoiceWorker;
 import org.apache.ofbiz.base.util.UtilMisc;
@@ -36,6 +38,7 @@ import org.apache.ofbiz.entity.GenericEntityException;
 import org.apache.ofbiz.entity.GenericValue;
 import org.apache.ofbiz.entity.util.EntityQuery;
 import org.apache.ofbiz.finance.common.DelinquencyComputation;
+import org.apache.ofbiz.finance.common.FinanceCashFlow;
 import org.apache.ofbiz.finance.common.FinanceContractAdapter;
 import org.apache.ofbiz.finance.common.FinanceContractHelper;
 
@@ -177,6 +180,111 @@ public final class LoanContractAdapter implements FinanceContractAdapter {
     @Override
     public Map<String, Object> getAgreementKeyFields(GenericValue agreement) {
         return UtilMisc.toMap("loanAgreementId", agreement.getString("loanAgreementId"));
+    }
+
+    /**
+     * STEP L23: billed unpaid installments and the confirmed schedule not billed
+     * yet, as of the date. The billed amount is split interest first, then
+     * principal (the inverse allocation of a receipt, same as the delinquency
+     * computation). Unbilled rows use the current schedule revision.
+     */
+    @Override
+    public List<FinanceCashFlow> projectCashFlows(Delegator delegator, GenericValue agreement, Timestamp asOfDate)
+            throws GenericEntityException {
+        String loanAgreementId = agreement.getString("loanAgreementId");
+        String financeContractId = agreement.getString("financeContractId");
+        String currencyUomId = agreement.getString("currencyUomId");
+        List<FinanceCashFlow> flows = new ArrayList<>();
+        Set<Long> billedInstallments = new HashSet<>();
+
+        for (GenericValue link : EntityQuery.use(delegator).from("LoanInstallmentInvoice")
+                .where("loanAgreementId", loanAgreementId).orderBy("dueDate", "installmentNumber").queryList()) {
+            Long installmentNumber = link.getLong("installmentNumber");
+            if (installmentNumber != null) {
+                billedInstallments.add(installmentNumber);
+            }
+            String invoiceId = link.getString("invoiceId");
+            GenericValue invoice = EntityQuery.use(delegator).from("Invoice").where("invoiceId", invoiceId)
+                    .cache(false).queryOne();
+            if (invoice == null || isSettled(invoice)) {
+                continue;
+            }
+            BigDecimal unpaid = defaultZero(InvoiceWorker.getInvoiceNotApplied(invoice));
+            if (unpaid.signum() <= 0) {
+                continue;
+            }
+            BigDecimal interest = defaultZero(link.getBigDecimal("interestAmount"));
+            BigDecimal principal = defaultZero(link.getBigDecimal("principalAmount"));
+            BigDecimal unpaidInterest = unpaid.min(interest).max(BigDecimal.ZERO);
+            BigDecimal unpaidPrincipal = unpaid.subtract(unpaidInterest).min(principal).max(BigDecimal.ZERO);
+            Timestamp dueDate = link.getTimestamp("dueDate");
+            addFlow(flows, financeContractId, FinanceContractHelper.TYPE_LOAN, dueDate,
+                    FinanceCashFlow.FLOW_INTEREST, unpaidInterest, currencyUomId,
+                    FinanceCashFlow.CERTAINTY_BILLED, invoiceId);
+            addFlow(flows, financeContractId, FinanceContractHelper.TYPE_LOAN, dueDate,
+                    FinanceCashFlow.FLOW_PRINCIPAL, unpaidPrincipal, currencyUomId,
+                    FinanceCashFlow.CERTAINTY_BILLED, invoiceId);
+        }
+
+        long revision = FinanceAccountingServices.currentScheduleRevision(delegator, loanAgreementId);
+        for (GenericValue row : EntityQuery.use(delegator).from("LoanAgreementRepaymentSchedule")
+                .where("loanAgreementId", loanAgreementId, "scheduleRevisionNumber", revision)
+                .orderBy("dueDate", "installmentNumber").queryList()) {
+            Timestamp dueDate = row.getTimestamp("dueDate");
+            if (dueDate == null || dueDate.before(asOfDate)) {
+                continue;
+            }
+            Long installmentNumber = row.getLong("installmentNumber");
+            if (installmentNumber != null && billedInstallments.contains(installmentNumber)) {
+                continue;
+            }
+            BigDecimal principal = defaultZero(row.getBigDecimal("principalAmount"));
+            BigDecimal outstandingBefore = defaultZero(row.getBigDecimal("remainingBalance")).add(principal);
+            FinanceCashFlow interestFlow = flow(financeContractId, FinanceContractHelper.TYPE_LOAN, dueDate,
+                    FinanceCashFlow.FLOW_INTEREST, defaultZero(row.getBigDecimal("interestAmount")), currencyUomId,
+                    FinanceCashFlow.CERTAINTY_SCHEDULED, String.valueOf(installmentNumber));
+            interestFlow.setPeriodFromDate(row.getTimestamp("interestFromDate"));
+            interestFlow.setPeriodThruDate(row.getTimestamp("interestThruDate"));
+            interestFlow.setOutstandingPrincipalBefore(outstandingBefore);
+            addFlow(flows, interestFlow);
+            FinanceCashFlow principalFlow = flow(financeContractId, FinanceContractHelper.TYPE_LOAN, dueDate,
+                    FinanceCashFlow.FLOW_PRINCIPAL, principal, currencyUomId,
+                    FinanceCashFlow.CERTAINTY_SCHEDULED, String.valueOf(installmentNumber));
+            principalFlow.setPeriodFromDate(row.getTimestamp("interestFromDate"));
+            principalFlow.setPeriodThruDate(row.getTimestamp("interestThruDate"));
+            principalFlow.setOutstandingPrincipalBefore(outstandingBefore);
+            addFlow(flows, principalFlow);
+        }
+        return flows;
+    }
+
+    private static boolean isSettled(GenericValue invoice) {
+        String status = invoice.getString("statusId");
+        return "INVOICE_PAID".equals(status) || "INVOICE_WRITEOFF".equals(status)
+                || "INVOICE_CANCELLED".equals(status);
+    }
+
+    private static FinanceCashFlow flow(String financeContractId, String contractTypeId, Timestamp flowDate,
+            String flowType, BigDecimal amount, String currencyUomId, String certainty, String sourceRef) {
+        FinanceCashFlow flow = new FinanceCashFlow(financeContractId, contractTypeId, flowDate, flowType, amount,
+                currencyUomId, certainty);
+        flow.setSourceRef(sourceRef);
+        return flow;
+    }
+
+    private static void addFlow(List<FinanceCashFlow> flows, String financeContractId, String contractTypeId,
+            Timestamp flowDate, String flowType, BigDecimal amount, String currencyUomId, String certainty,
+            String sourceRef) {
+        if (amount != null && amount.signum() != 0) {
+            flows.add(flow(financeContractId, contractTypeId, flowDate, flowType, amount, currencyUomId, certainty,
+                    sourceRef));
+        }
+    }
+
+    private static void addFlow(List<FinanceCashFlow> flows, FinanceCashFlow flow) {
+        if (flow.getAmount() != null && flow.getAmount().signum() != 0) {
+            flows.add(flow);
+        }
     }
 
     private static BigDecimal defaultZero(BigDecimal value) {

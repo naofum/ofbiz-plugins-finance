@@ -55,6 +55,11 @@ class FinanceAuthorizationTests extends OFBizTestCase {
     }
 
     private GenericValue newUser(String userLoginId, String groupId) {
+        // Tests run against the shared default database. A previous interrupted run can
+        // leave the fixed SEC01_* users behind (cleanAll only clears Derby data; the
+        // PostgreSQL datasource is not cleaned), so make the fixture idempotent.
+        from('UserLoginSecurityGroup').where('userLoginId', userLoginId).queryList().each { it.remove() }
+        from('UserLogin').where('userLoginId', userLoginId).queryList().each { it.remove() }
         delegator.create('UserLogin', [userLoginId: userLoginId, enabled: 'Y', isSystem: 'N'])
         if (groupId != null) {
             delegator.create('UserLoginSecurityGroup', [

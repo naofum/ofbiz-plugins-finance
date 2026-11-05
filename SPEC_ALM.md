@@ -2,7 +2,7 @@
 
 `REQUIREMENTS_ALM.md` の要件に対する設計。各 STEP の実装後に「実装」「テスト」「検証」を追記する。
 
-> **状態：設計（未着手）**。2026-10-17 作成。alm プラグインを作るまで `plugins/finance/` に置く。
+> **状態：`plugins/alm/` へ移行済み（2026-11-05）**。ALM の実装・テストは `plugins/alm/SPEC_ALM.md` を正とする。このファイルは finance 側の参照用の控え。
 
 ## 進捗
 

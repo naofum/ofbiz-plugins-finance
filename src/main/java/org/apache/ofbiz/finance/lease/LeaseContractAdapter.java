@@ -24,8 +24,10 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.ofbiz.accounting.invoice.InvoiceWorker;
 import org.apache.ofbiz.base.util.UtilMisc;
@@ -35,6 +37,7 @@ import org.apache.ofbiz.entity.GenericValue;
 import org.apache.ofbiz.entity.util.EntityQuery;
 import org.apache.ofbiz.entity.util.EntityUtilProperties;
 import org.apache.ofbiz.finance.common.DelinquencyComputation;
+import org.apache.ofbiz.finance.common.FinanceCashFlow;
 import org.apache.ofbiz.finance.common.FinanceContractAdapter;
 import org.apache.ofbiz.finance.common.FinanceContractHelper;
 
@@ -283,5 +286,209 @@ public final class LeaseContractAdapter implements FinanceContractAdapter {
     @Override
     public String getOrganizationRoleTypeId() {
         return "FIN_LESSOR";
+    }
+
+    /**
+     * STEP L23: billed unpaid amounts, unbilled installments of the current
+     * revision, residual value, and the remaining advance / deposit balance.
+     * The billed amount is split principal, interest, component, tax (the order
+     * used by the lease delinquency / collection logic).
+     */
+    @Override
+    public List<FinanceCashFlow> projectCashFlows(Delegator delegator, GenericValue agreement, Timestamp asOfDate)
+            throws GenericEntityException {
+        String leaseAgreementId = agreement.getString("leaseAgreementId");
+        String financeContractId = agreement.getString("financeContractId");
+        String currencyUomId = agreement.getString("currencyUomId");
+        boolean operating = LeaseProductHelper.isOperating(agreement);
+        boolean terminated = LeaseTerminationServices.findTermination(delegator, leaseAgreementId) != null
+                || LeaseSplitServices.wasSplit(delegator, agreement);
+        List<FinanceCashFlow> flows = new ArrayList<>();
+        Set<String> seenInvoices = new HashSet<>();
+        Set<Long> billedInstallments = new HashSet<>();
+
+        // Billed and still unpaid: installment invoices.
+        for (GenericValue link : EntityQuery.use(delegator).from("LeaseInstallmentInvoice")
+                .where("leaseAgreementId", leaseAgreementId).orderBy("dueDate", "installmentNumber").queryList()) {
+            Long installmentNumber = link.getLong("installmentNumber");
+            if (installmentNumber != null) {
+                billedInstallments.add(installmentNumber);
+            }
+            String invoiceId = link.getString("invoiceId");
+            seenInvoices.add(invoiceId);
+            GenericValue invoice = EntityQuery.use(delegator).from("Invoice").where("invoiceId", invoiceId)
+                    .cache(false).queryOne();
+            if (invoice == null || isSettled(invoice)) {
+                continue;
+            }
+            BigDecimal unpaid = nz(InvoiceWorker.getInvoiceNotApplied(invoice));
+            if (unpaid.signum() <= 0) {
+                continue;
+            }
+            BigDecimal principal = nz(link.getBigDecimal("principalPortion"));
+            BigDecimal interest = nz(link.getBigDecimal("interestPortion"));
+            BigDecimal component = nz(link.getBigDecimal("componentAmount"));
+            BigDecimal tax = nz(link.getBigDecimal("taxAmount")).add(nz(link.getBigDecimal("componentTaxAmount")));
+            if (operating) {
+                interest = interest.add(principal);
+                principal = BigDecimal.ZERO;
+            }
+            BigDecimal unpaidPrincipal = unpaid.min(principal).max(BigDecimal.ZERO);
+            BigDecimal afterPrincipal = unpaid.subtract(unpaidPrincipal);
+            BigDecimal unpaidInterest = afterPrincipal.min(interest).max(BigDecimal.ZERO);
+            BigDecimal afterInterest = afterPrincipal.subtract(unpaidInterest);
+            BigDecimal unpaidComponent = afterInterest.min(component).max(BigDecimal.ZERO);
+            BigDecimal unpaidTax = afterInterest.subtract(unpaidComponent).max(BigDecimal.ZERO);
+            Timestamp dueDate = link.getTimestamp("dueDate");
+            addFlow(flows, financeContractId, dueDate, FinanceCashFlow.FLOW_PRINCIPAL, unpaidPrincipal,
+                    currencyUomId, FinanceCashFlow.CERTAINTY_BILLED, invoiceId);
+            addFlow(flows, financeContractId, dueDate, FinanceCashFlow.FLOW_INTEREST, unpaidInterest,
+                    currencyUomId, FinanceCashFlow.CERTAINTY_BILLED, invoiceId);
+            addFlow(flows, financeContractId, dueDate, FinanceCashFlow.FLOW_COMPONENT, unpaidComponent,
+                    currencyUomId, FinanceCashFlow.CERTAINTY_BILLED, invoiceId);
+            addFlow(flows, financeContractId, dueDate, FinanceCashFlow.FLOW_TAX, unpaidTax,
+                    currencyUomId, FinanceCashFlow.CERTAINTY_BILLED, invoiceId);
+        }
+
+        // Billed re-lease fees and termination damages (invoices outside the installment links).
+        for (Object[] target : LeaseAccountingServices.invoiceTargets(delegator, leaseAgreementId)) {
+            String invoiceId = (String) target[0];
+            if (invoiceId == null || seenInvoices.contains(invoiceId)) {
+                continue;
+            }
+            seenInvoices.add(invoiceId);
+            GenericValue invoice = EntityQuery.use(delegator).from("Invoice").where("invoiceId", invoiceId)
+                    .cache(false).queryOne();
+            if (invoice == null || isSettled(invoice)) {
+                continue;
+            }
+            BigDecimal unpaid = nz(InvoiceWorker.getInvoiceNotApplied(invoice));
+            if (unpaid.signum() <= 0) {
+                continue;
+            }
+            Object[] damages = LeaseTerminationServices.damagesInvoice(delegator, leaseAgreementId);
+            String flowType = damages != null && invoiceId.equals(damages[0])
+                    ? FinanceCashFlow.FLOW_DAMAGES : FinanceCashFlow.FLOW_FEE;
+            addFlow(flows, financeContractId, (Timestamp) target[1], flowType, unpaid, currencyUomId,
+                    FinanceCashFlow.CERTAINTY_BILLED, invoiceId);
+        }
+
+        // Unbilled installments of the current revision (not for terminated / split agreements).
+        if (!terminated) {
+            long revision = LeaseAccountingServices.currentScheduleRevision(delegator, leaseAgreementId);
+            for (GenericValue row : EntityQuery.use(delegator).from("LeaseAgreementPaymentSchedule")
+                    .where("leaseAgreementId", leaseAgreementId, "scheduleRevisionNumber", revision)
+                    .orderBy("dueDate", "installmentNumber").queryList()) {
+                Timestamp dueDate = row.getTimestamp("dueDate");
+                Long installmentNumber = row.getLong("installmentNumber");
+                if (dueDate == null || dueDate.before(asOfDate)
+                        || (installmentNumber != null && billedInstallments.contains(installmentNumber))) {
+                    continue;
+                }
+                BigDecimal principal = nz(row.getBigDecimal("principalPortion"));
+                BigDecimal interest = nz(row.getBigDecimal("interestPortion"));
+                BigDecimal tax = nz(row.getBigDecimal("taxAmount"));
+                BigDecimal component = BigDecimal.ZERO;
+                BigDecimal componentTax = BigDecimal.ZERO;
+                for (GenericValue comp : EntityQuery.use(delegator).from("LeaseAgrPaySchedComp")
+                        .where("leaseAgreementId", leaseAgreementId, "scheduleRevisionNumber", revision,
+                                "installmentNumber", installmentNumber).queryList()) {
+                    component = component.add(nz(comp.getBigDecimal("amount")));
+                    componentTax = componentTax.add(nz(comp.getBigDecimal("taxAmount")));
+                }
+                if (operating) {
+                    interest = interest.add(principal);
+                    principal = BigDecimal.ZERO;
+                }
+                BigDecimal outstandingBefore = nz(row.getBigDecimal("remainingPrincipal")).add(principal);
+                FinanceCashFlow interestFlow = flow(financeContractId, dueDate, FinanceCashFlow.FLOW_INTEREST,
+                        interest, currencyUomId, FinanceCashFlow.CERTAINTY_SCHEDULED,
+                        String.valueOf(installmentNumber));
+                interestFlow.setPeriodFromDate(row.getTimestamp("periodFromDate"));
+                interestFlow.setPeriodThruDate(row.getTimestamp("periodThruDate"));
+                interestFlow.setOutstandingPrincipalBefore(outstandingBefore);
+                addFlow(flows, interestFlow);
+                FinanceCashFlow principalFlow = flow(financeContractId, dueDate, FinanceCashFlow.FLOW_PRINCIPAL,
+                        principal, currencyUomId, FinanceCashFlow.CERTAINTY_SCHEDULED,
+                        String.valueOf(installmentNumber));
+                principalFlow.setPeriodFromDate(row.getTimestamp("periodFromDate"));
+                principalFlow.setPeriodThruDate(row.getTimestamp("periodThruDate"));
+                principalFlow.setOutstandingPrincipalBefore(outstandingBefore);
+                addFlow(flows, principalFlow);
+                addFlow(flows, financeContractId, dueDate, FinanceCashFlow.FLOW_COMPONENT, component,
+                        currencyUomId, FinanceCashFlow.CERTAINTY_SCHEDULED, String.valueOf(installmentNumber));
+                addFlow(flows, financeContractId, dueDate, FinanceCashFlow.FLOW_TAX, tax.add(componentTax),
+                        currencyUomId, FinanceCashFlow.CERTAINTY_SCHEDULED, String.valueOf(installmentNumber));
+            }
+        }
+
+        Timestamp effectiveEnd = LeaseReLeaseServices.effectiveEndDate(delegator, agreement);
+        // Residual value at the end of the lease (disposal / transfer).
+        if (!terminated && effectiveEnd != null && !effectiveEnd.before(asOfDate)) {
+            BigDecimal residual = nz(agreement.getBigDecimal("residualValue"));
+            Timestamp residualDate = new Timestamp(effectiveEnd.getTime() + 24L * 60L * 60L * 1000L);
+            addFlow(flows, financeContractId, residualDate, FinanceCashFlow.FLOW_RESIDUAL, residual, currencyUomId,
+                    FinanceCashFlow.CERTAINTY_SCHEDULED, "RESIDUAL");
+        }
+
+        // Remaining advance lease payments / security deposits are a future outflow.
+        Timestamp nextUnbilledDue = null;
+        if (!terminated) {
+            long revision = LeaseAccountingServices.currentScheduleRevision(delegator, leaseAgreementId);
+            for (GenericValue row : EntityQuery.use(delegator).from("LeaseAgreementPaymentSchedule")
+                    .where("leaseAgreementId", leaseAgreementId, "scheduleRevisionNumber", revision)
+                    .orderBy("dueDate", "installmentNumber").queryList()) {
+                Timestamp dueDate = row.getTimestamp("dueDate");
+                Long installmentNumber = row.getLong("installmentNumber");
+                if (dueDate != null && !dueDate.before(asOfDate)
+                        && (installmentNumber == null || !billedInstallments.contains(installmentNumber))) {
+                    nextUnbilledDue = dueDate;
+                    break;
+                }
+            }
+        }
+        for (GenericValue receipt : EntityQuery.use(delegator).from("LeaseAdvanceReceipt")
+                .where("leaseAgreementId", leaseAgreementId).orderBy("receiptDate").queryList()) {
+            BigDecimal balance = nz(receipt.getBigDecimal("amount"))
+                    .subtract(nz(receipt.getBigDecimal("appliedAmount")))
+                    .subtract(nz(receipt.getBigDecimal("refundedAmount")));
+            if (balance.signum() <= 0) {
+                continue;
+            }
+            boolean deposit = "LSADV_DEPOSIT".equals(receipt.getString("advanceTypeEnumId"));
+            Timestamp flowDate = deposit ? effectiveEnd : nextUnbilledDue;
+            if (flowDate == null) {
+                flowDate = effectiveEnd;
+            }
+            if (flowDate == null || flowDate.before(asOfDate)) {
+                continue;
+            }
+            addFlow(flows, financeContractId, flowDate,
+                    deposit ? FinanceCashFlow.FLOW_DEPOSIT : FinanceCashFlow.FLOW_ADVANCE,
+                    balance.negate(), currencyUomId, FinanceCashFlow.CERTAINTY_SCHEDULED,
+                    receipt.getString("leaseAdvanceReceiptId"));
+        }
+        return flows;
+    }
+
+    private static FinanceCashFlow flow(String financeContractId, Timestamp flowDate, String flowType,
+            BigDecimal amount, String currencyUomId, String certainty, String sourceRef) {
+        FinanceCashFlow flow = new FinanceCashFlow(financeContractId, FinanceContractHelper.TYPE_LEASE, flowDate,
+                flowType, amount, currencyUomId, certainty);
+        flow.setSourceRef(sourceRef);
+        return flow;
+    }
+
+    private static void addFlow(List<FinanceCashFlow> flows, String financeContractId, Timestamp flowDate,
+            String flowType, BigDecimal amount, String currencyUomId, String certainty, String sourceRef) {
+        if (amount != null && amount.signum() != 0) {
+            flows.add(flow(financeContractId, flowDate, flowType, amount, currencyUomId, certainty, sourceRef));
+        }
+    }
+
+    private static void addFlow(List<FinanceCashFlow> flows, FinanceCashFlow flow) {
+        if (flow.getAmount() != null && flow.getAmount().signum() != 0) {
+            flows.add(flow);
+        }
     }
 }

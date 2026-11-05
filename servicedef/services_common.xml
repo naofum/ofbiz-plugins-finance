@@ -39,6 +39,16 @@ under the License.
         <attribute name="auditServiceName" type="String" mode="IN" optional="true"/>
         <attribute name="userLogin" type="GenericValue" mode="IN" optional="true"/>
     </service>
+    <!-- STEP L23: future cash flows of a contract for ALM (read-only). -->
+    <service name="getFinanceContractCashFlows" engine="java" auth="true"
+            location="org.apache.ofbiz.finance.common.FinanceCashFlowProvider" invoke="getFinanceContractCashFlows">
+        <description>Future cash flows (billed unpaid + scheduled) of a finance contract as of a date</description>
+        <permission-service service-name="financeGenericPermission" main-action="VIEW"/>
+        <attribute name="financeContractId" type="String" mode="INOUT" optional="false"/>
+        <attribute name="asOfDate" type="Timestamp" mode="INOUT" optional="true"/>
+        <attribute name="cashFlows" type="List" mode="OUT" optional="true"/>
+    </service>
+
     <service name="getFinanceCustomerSummary" engine="groovy"
             location="component://finance/groovyScripts/GetFinanceCustomerSummary.groovy" invoke="" auth="true">
         <description>Customer-level summary across loan and lease contracts: contracts, active exposure,
