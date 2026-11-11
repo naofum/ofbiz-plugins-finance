@@ -61,8 +61,8 @@ under the License.
     </entity>
 
     <!-- Asset types a lease product may finance (no rows = any type) -->
-    <entity entity-name="FinancialProductLeaseAssetType" package-name="org.apache.ofbiz.finance.lease"
-            title="Lease product - allowed asset type">
+    <entity entity-name="FinancialProductLeaseAssetType" table-name="FIN_PROD_LEASE_ASSET_TYPE"
+            package-name="org.apache.ofbiz.finance.lease" title="Lease product - allowed asset type">
         <field name="productId" type="id"></field>
         <field name="fixedAssetTypeId" type="id"></field>
         <prim-key field="productId"/>
@@ -313,8 +313,8 @@ under the License.
     </entity>
 
     <!-- Confirmed lease payment schedule (billing reads only this) -->
-    <entity entity-name="LeaseAgreementPaymentSchedule" package-name="org.apache.ofbiz.finance.lease"
-            title="Lease Agreement - confirmed payment schedule">
+    <entity entity-name="LeaseAgreementPaymentSchedule" table-name="LEASE_AGR_PAYMENT_SCHEDULE"
+            package-name="org.apache.ofbiz.finance.lease" title="Lease Agreement - confirmed payment schedule">
         <field name="leaseAgreementId" type="id"></field>
         <field name="scheduleRevisionNumber" type="numeric"></field>
         <field name="installmentNumber" type="numeric"></field>
@@ -1025,8 +1025,8 @@ under the License.
     <!-- ========================================================= -->
 
     <!-- Revenue account of a separate component type (seed). -->
-    <entity entity-name="LeaseComponentRevenueAccount" package-name="org.apache.ofbiz.finance.lease"
-            title="Lease component type - revenue account">
+    <entity entity-name="LeaseComponentRevenueAccount" table-name="LEASE_COMP_REVENUE_ACCT"
+            package-name="org.apache.ofbiz.finance.lease" title="Lease component type - revenue account">
         <field name="componentTypeEnumId" type="id"><description>LEASE_COMPONENT_TYPE</description></field>
         <field name="glAccountTypeId" type="id"><description>GL account type credited when the component is separate (区分)</description></field>
         <field name="separateRequired" type="indicator"><description>Y: the component must be separate (LSCMP_REV_INCLUDED is rejected)</description></field>

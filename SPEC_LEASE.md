@@ -1744,9 +1744,13 @@ OFBiz の delegator 起動時に出ていた finance の警告を解消した。
   - `LOANDELACT_FINCTR_IDX` → `LOANDELACT_CTR_IDX`
   - `LEASEPCD_LEGACY_IDX` → `LEASEPCD_LGCY_IDX`
 - `LeaseAdvanceReceipt.sourceLeaseAdvanceReceiptId` はフィールド名を変えず、`col-name="SOURCE_ADVANCE_RECEIPT_ID"` で列名だけを 30 文字以内にした。
-- 既存 DB 向けに `sql/finance_startup_warning_fixes.sql` を追加した。列名変更とインデックス名変更を、存在チェック付きで適用する。新規 DB は entity model から作成するため不要。
+- 30 文字を超えるテーブル名を短縮した。
+  - `FinancialProductLeaseAssetType` → `FIN_PROD_LEASE_ASSET_TYPE`
+  - `LeaseAgreementPaymentSchedule` → `LEASE_AGR_PAYMENT_SCHEDULE`
+  - `LeaseComponentRevenueAccount` → `LEASE_COMP_REVENUE_ACCT`
+- 既存 DB 向けに `sql/finance_startup_warning_fixes.sql`（列名・インデックス名）と `sql/finance_table_name_warning_fixes.sql`（テーブル名）を追加した。どちらも存在チェック付きで適用する。新規 DB は entity model から作成するため不要。
 
-確認（2026-11-11）: OFBiz 起動ログから finance の `RelationNameNotUnique` / `IndexNameGT18` / `FieldNameGT30` が消えた。`finance/control/main` は HTTP 200。`finance --test case=lease-split-tests` は 4 / errors=0 / failures=0（`sourceLeaseAdvanceReceiptId` の列名変更を含む分割処理を確認）。
+確認（2026-11-11）: OFBiz 起動ログから finance の `RelationNameNotUnique` / `IndexNameGT18` / `FieldNameGT30` / `TableNameGT30` が消えた。`finance/control/main` は HTTP 200。`finance --test case=lease-split-tests` は 4 / errors=0 / failures=0。finance の全テストスイートは 457 / errors=0 / failures=0。
 
 ---
 
