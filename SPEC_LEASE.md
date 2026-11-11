@@ -1733,6 +1733,23 @@ lessee / finance の転貸リース橋渡し（`plugins/leasesublease`）が、�
 
 ---
 
+## 起動時警告の解消（2026-11-11）
+
+OFBiz の delegator 起動時に出ていた finance の警告を解消した。
+
+- `FinancialProductDelinquency` の2つの `Enumeration` relation のうち、督促レベル側に `title="DunningLevel"` を付けた。
+- 18 文字を超えるインデックス名を短縮した。
+  - `FINCTRPTY_PARTY_IDX` → `FINCTRPTY_PTY_IDX`
+  - `FINCTRWE_TRIGGER_UQ` → `FINCTRWE_TRIG_UQ`
+  - `LOANDELACT_FINCTR_IDX` → `LOANDELACT_CTR_IDX`
+  - `LEASEPCD_LEGACY_IDX` → `LEASEPCD_LGCY_IDX`
+- `LeaseAdvanceReceipt.sourceLeaseAdvanceReceiptId` はフィールド名を変えず、`col-name="SOURCE_ADVANCE_RECEIPT_ID"` で列名だけを 30 文字以内にした。
+- 既存 DB 向けに `sql/finance_startup_warning_fixes.sql` を追加した。列名変更とインデックス名変更を、存在チェック付きで適用する。新規 DB は entity model から作成するため不要。
+
+確認（2026-11-11）: OFBiz 起動ログから finance の `RelationNameNotUnique` / `IndexNameGT18` / `FieldNameGT30` が消えた。`finance/control/main` は HTTP 200。`finance --test case=lease-split-tests` は 4 / errors=0 / failures=0（`sourceLeaseAdvanceReceiptId` の列名変更を含む分割処理を確認）。
+
+---
+
 ## 運用メモ
 
 - **seed の投入**：L1 で `FinanceLeaseTypeData.xml` を追加した。既存環境では `gradlew "ofbiz --load-data readers=seed --load-data component=finance"` を実行してからテスト・画面操作を行う（未投入だとリース商品種別・申込状態がなく失敗する）。

@@ -50,7 +50,7 @@ under the License.
         <relation type="one" fk-name="FINPRODDEL_LEV" rel-entity-name="Enumeration">
             <key-map field-name="delinquencyLevelEnumId" rel-field-name="enumId"/>
         </relation>
-        <relation type="one" fk-name="FINPRODDEL_DUN" rel-entity-name="Enumeration">
+        <relation type="one" fk-name="FINPRODDEL_DUN" title="DunningLevel" rel-entity-name="Enumeration">
             <key-map field-name="dunningLevelEnumId" rel-field-name="enumId"/>
         </relation>
     </entity>
@@ -204,7 +204,7 @@ under the License.
             <index-field name="actionTypeEnumId"/>
             <index-field name="actionDate"/>
         </index>
-        <index name="LOANDELACT_FINCTR_IDX">
+        <index name="LOANDELACT_CTR_IDX">
             <index-field name="financeContractId"/>
         </index>
     </entity>

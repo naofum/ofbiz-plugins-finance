@@ -112,7 +112,7 @@ under the License.
         <relation type="one" fk-name="FINCTRPTY_ROLE" rel-entity-name="RoleType">
             <key-map field-name="roleTypeId"/>
         </relation>
-        <index name="FINCTRPTY_PARTY_IDX">
+        <index name="FINCTRPTY_PTY_IDX">
             <index-field name="partyId"/>
             <index-field name="roleTypeId"/>
         </index>
@@ -158,7 +158,7 @@ under the License.
         <relation type="one" fk-name="FINCTRWE_TYPE" rel-entity-name="Enumeration">
             <key-map field-name="financeWorkTypeEnumId" rel-field-name="enumId"/>
         </relation>
-        <index name="FINCTRWE_TRIGGER_UQ" unique="true">
+        <index name="FINCTRWE_TRIG_UQ" unique="true">
             <index-field name="financeContractId"/>
             <index-field name="financeWorkTypeEnumId"/>
             <index-field name="triggerKey"/>

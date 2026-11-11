@@ -846,7 +846,7 @@ under the License.
             <index-field name="taxYear"/>
             <index-field name="jurisdictionGeoId"/>
         </index>
-        <index name="LEASEPCD_LEGACY_IDX">
+        <index name="LEASEPCD_LGCY_IDX">
             <index-field name="legacyDeclId"/>
         </index>
     </entity>
@@ -1317,7 +1317,7 @@ under the License.
         <field name="refundPaymentId" type="id"><description>core CUSTOMER_REFUND payment (PMNT_SENT)</description></field>
         <field name="settledDate" type="date-time"></field>
         <field name="comments" type="comment"></field>
-        <field name="sourceLeaseAdvanceReceiptId" type="id"><description>STEP L15d: receipt of the original agreement this balance was transferred from at a contract split</description></field>
+        <field name="sourceLeaseAdvanceReceiptId" type="id" col-name="SOURCE_ADVANCE_RECEIPT_ID"><description>STEP L15d: receipt of the original agreement this balance was transferred from at a contract split</description></field>
         <field name="createdDate" type="date-time"></field>
         <prim-key field="leaseAdvanceReceiptId"/>
         <relation type="one" fk-name="LEASEADV_AGR" rel-entity-name="LeaseAgreement">
