@@ -531,7 +531,8 @@ public final class LeaseExpiryServices {
             settlement.create();
             asset.set("assetStatusId", ASSET_RETURNED);
             // STEP L19b: hold the completion until the charges of the returned asset are billed.
-            if ("Y".equals(context.get("holdForCharges"))) {
+            // STEP L19d: an open-end or mileage-limited lease always waits for the return settlement.
+            if ("Y".equals(context.get("holdForCharges")) || LeaseVehicleServices.needsReturnSettlement(agreement)) {
                 asset.set("chargePendingFlag", "Y");
             }
             asset.store();

@@ -55,7 +55,7 @@ class LeaseVehicleTests extends OFBizTestCase {
 
     /** New lessee with a contracted lease of one asset, purchased; returns the agreement id. */
     private String contractedLease(GenericValue userLogin, LocalDate start, long termMonths, String fixedAssetTypeId = 'VEHICLE',
-            List components = null) {
+            List components = null, Map quoteExtra = [:]) {
         String lessee = 'TEST_LSVEH_' + delegator.getNextSeqId('Party')
         delegator.create('Party', [partyId: lessee, partyTypeId: 'PARTY_GROUP'])
         delegator.create('PartyGroup', [partyId: lessee, groupName: 'Vehicle lease test lessee'])
@@ -75,7 +75,7 @@ class LeaseVehicleTests extends OFBizTestCase {
         ok(dispatcher.runSync('setLeaseApplicationStatus', [leaseApplicationId: appId, statusId: 'LEASEAPP_APPROVED', userLogin: userLogin]))
         Map quote = dispatcher.runSync('createLeaseQuote', [leaseApplicationId: appId, termMonths: termMonths,
                 leaseStartDate: ts(start), calcInterestRate: new BigDecimal('0.030000'), userLogin: userLogin]
-                + (components == null ? [:] : [components: components]))
+                + (components == null ? [:] : [components: components]) + quoteExtra)
         ok(quote)
         ['LEASEQT_PRESENTED', 'LEASEQT_ACCEPTED'].each { String s ->
             ok(dispatcher.runSync('setLeaseQuoteStatus', [leaseQuoteId: quote.leaseQuoteId, statusId: s, userLogin: userLogin]))
@@ -306,5 +306,122 @@ class LeaseVehicleTests extends OFBizTestCase {
         assert decl2.taxAmount.compareTo(new BigDecimal('16400')) == 0 && decl2.statusId == 'LEASE_PCHG_GENERATED'
         ok(dispatcher.runSync('recordLeasePublicChargePayment', [leasePublicChargeDeclId: decl2.leasePublicChargeDeclId,
                 userLogin: userLogin]))
+    }
+
+    /** ACTIVE vehicle lease started {@code months + 1} months ago, every installment billed and paid. */
+    private String endedVehicleLease(GenericValue userLogin, long months, Map quoteExtra, BigDecimal startKm = null) {
+        LocalDate start = LocalDate.now().minusMonths(months + 1).withDayOfMonth(1)
+        String agreementId = contractedLease(userLogin, start, months, 'VEHICLE', null, quoteExtra)
+        ok(register(agreementId, [vin: 'VIN-' + agreementId, registrationNumber: 'Test ' + agreementId,
+                inspectionFromDate: ts(start.minusDays(2)), inspectionThruDate: ts(start.plusYears(3))], userLogin))
+        if (startKm != null) {
+            ok(dispatcher.runSync('recordLeaseAssetMeter', [leaseAgreementId: agreementId, assetSeqId: '00001',
+                    meterValue: startKm, readingDate: ts(start), userLogin: userLogin]))
+        }
+        ok(accept(agreementId, start, userLogin))
+        ok(dispatcher.runSync('runLeaseMonthlyAccountingBatch', [leaseAgreementId: agreementId, userLogin: userLogin]))
+        return agreementId
+    }
+
+    private BigDecimal unpaid(String agreementId, GenericValue userLogin) {
+        Map bal = dispatcher.runSync('getLeaseAgreementBalance', [leaseAgreementId: agreementId, userLogin: userLogin])
+        ok(bal)
+        return bal.unpaidBilledAmount
+    }
+
+    private Map<String, BigDecimal> paymentEntrySums(String paymentId) {
+        Map<String, BigDecimal> sums = [:]
+        from('AcctgTrans').where('paymentId', paymentId).queryList().each { GenericValue t ->
+            from('AcctgTransEntry').where('acctgTransId', t.acctgTransId).queryList().each { GenericValue e ->
+                String key = e.glAccountId + ':' + e.debitCreditFlag
+                sums[key] = (sums[key] ?: BigDecimal.ZERO).add(e.getBigDecimal('amount'))
+            }
+        }
+        return sums
+    }
+
+    // STEP L19d: closed-end with a mileage limit: the return waits for the settlement; excess km charged.
+    void testClosedEndExcessMileage() {
+        GenericValue userLogin = admin()
+        String agreementId = endedVehicleLease(userLogin, 12L, [mileageLimitPerMonth: new BigDecimal('1000'),
+                excessMileageRate: new BigDecimal('0.10')], new BigDecimal('100'))
+        GenericValue agreement = from('LeaseAgreement').where('leaseAgreementId', agreementId).queryOne()
+        assert agreement.residualSettlementEnumId == 'LSRS_CLOSED'                  // default
+        assert agreement.mileageLimitPerMonth.compareTo(new BigDecimal('1000')) == 0
+        assert from('LeaseQuote').where('leaseQuoteId', agreement.leaseQuoteId).queryOne().excessMileageRate
+                .compareTo(new BigDecimal('0.10')) == 0
+        ok(dispatcher.runSync('receiveLeasePayment', [leaseAgreementId: agreementId, amount: unpaid(agreementId, userLogin),
+                userLogin: userLogin]))
+
+        Map returned = dispatcher.runSync('returnLeaseAsset', [leaseAgreementId: agreementId, assetSeqId: '00001', userLogin: userLogin])
+        ok(returned)
+        assert returned.agreementCompleted == false                                // held for the settlement
+        assert from('LeaseAgreementAsset').where('leaseAgreementId', agreementId, 'assetSeqId', '00001').queryOne()
+                .chargePendingFlag == 'Y'
+        // Odometer required; 12 months x 1,000 km allowed; 13,500 km driven.
+        Map settled = dispatcher.runSync('settleLeaseVehicleReturn', [leaseAgreementId: agreementId, assetSeqId: '00001',
+                endOdometer: new BigDecimal('13600'), userLogin: userLogin])
+        ok(settled)
+        assert settled.excessKm.compareTo(new BigDecimal('1500')) == 0
+        GenericValue s = from('LeaseVehicleReturnSettlement').where('leaseAgreementId', agreementId, 'assetSeqId', '00001').queryOne()
+        assert s.usedMonths == 12L && s.allowanceKm.compareTo(new BigDecimal('12000')) == 0
+        assert s.drivenKm.compareTo(new BigDecimal('13500')) == 0
+        GenericValue charge = from('LeaseCharge').where('leaseChargeId', settled.excessLeaseChargeId).queryOne()
+        assert charge.leaseChargeTypeId == 'LSCHG_EXCESS_KM' && charge.amount.compareTo(new BigDecimal('150.00')) == 0
+        assert settled.agreementCompleted == false                                // the charge is unpaid
+        assert ServiceUtil.isError(dispatcher.runSync('settleLeaseVehicleReturn', [leaseAgreementId: agreementId,
+                assetSeqId: '00001', endOdometer: new BigDecimal('13600'), userLogin: userLogin]))   // once only
+
+        ok(dispatcher.runSync('receiveLeasePayment', [leaseAgreementId: agreementId, amount: charge.totalAmount, userLogin: userLogin]))
+        Map completed = dispatcher.runSync('completeLeaseAgreement', [leaseAgreementId: agreementId, userLogin: userLogin])
+        ok(completed)
+        assert from('LeaseAgreement').where('leaseAgreementId', agreementId).queryOne().statusId == 'LEASEAGR_COMPLETED'
+        assert LeaseVehicleServices.monthsThrough(ts(LocalDate.of(2026, 4, 1)), ts(LocalDate.of(2026, 9, 15))) == 6
+    }
+
+    // STEP L19d: open-end: a shortfall is charged; an excess is offset against the unpaid invoices and the rest refunded.
+    void testOpenEndResidualSettlement() {
+        GenericValue userLogin = admin()
+        Map open = [residualSettlementEnumId: 'LSRS_OPEN', residualValue: new BigDecimal('600000.00')]
+
+        // Shortfall: residual 600,000 - appraised 550,000 = 50,000 charged to the lessee (404400).
+        String shortId = endedVehicleLease(userLogin, 12L, open)
+        ok(dispatcher.runSync('receiveLeasePayment', [leaseAgreementId: shortId, amount: unpaid(shortId, userLogin), userLogin: userLogin]))
+        ok(dispatcher.runSync('returnLeaseAsset', [leaseAgreementId: shortId, assetSeqId: '00001', userLogin: userLogin]))
+        assert ServiceUtil.isError(dispatcher.runSync('settleLeaseVehicleReturn', [leaseAgreementId: shortId,
+                assetSeqId: '00001', userLogin: userLogin]))                       // appraisal required
+        Map shortfall = dispatcher.runSync('settleLeaseVehicleReturn', [leaseAgreementId: shortId, assetSeqId: '00001',
+                appraisedValue: new BigDecimal('550000'), userLogin: userLogin])
+        ok(shortfall)
+        assert shortfall.residualDifference.compareTo(new BigDecimal('50000.00')) == 0
+        GenericValue charge = from('LeaseCharge').where('leaseChargeId', shortfall.residualLeaseChargeId).queryOne()
+        assert charge.leaseChargeTypeId == 'LSCHG_RESIDUAL' && charge.amount.compareTo(new BigDecimal('50000.00')) == 0
+        BigDecimal credit = from('AcctgTransEntry').where('glAccountId', '404400', 'debitCreditFlag', 'C').queryList()
+                .findAll { e -> from('AcctgTrans').where('acctgTransId', e.acctgTransId).queryOne().invoiceId == charge.invoiceId }
+                .inject(BigDecimal.ZERO) { a, e -> a.add(e.amount) }
+        assert credit.compareTo(new BigDecimal('50000.00')) == 0
+
+        // Excess: appraised 660,000 -> 60,000 owed; 10,000 still unpaid is offset, 50,000 refunded.
+        String excessId = endedVehicleLease(userLogin, 12L, open)
+        BigDecimal due = unpaid(excessId, userLogin)
+        ok(dispatcher.runSync('receiveLeasePayment', [leaseAgreementId: excessId, amount: due.subtract(new BigDecimal('10000')),
+                userLogin: userLogin]))
+        ok(dispatcher.runSync('returnLeaseAsset', [leaseAgreementId: excessId, assetSeqId: '00001', userLogin: userLogin]))
+        Map excess = dispatcher.runSync('settleLeaseVehicleReturn', [leaseAgreementId: excessId, assetSeqId: '00001',
+                appraisedValue: new BigDecimal('660000'), userLogin: userLogin])
+        ok(excess)
+        assert excess.residualDifference.compareTo(new BigDecimal('-60000.00')) == 0
+        assert excess.offsetAmount.compareTo(new BigDecimal('10000')) == 0
+        assert excess.refundAmount.compareTo(new BigDecimal('50000.00')) == 0
+        assert unpaid(excessId, userLogin).compareTo(BigDecimal.ZERO) == 0
+        GenericValue s = from('LeaseVehicleReturnSettlement').where('leaseAgreementId', excessId, 'assetSeqId', '00001').queryOne()
+        GenericValue offsetPayment = from('Payment').where('paymentId', s.offsetPaymentId).queryOne()
+        assert offsetPayment.paymentMethodTypeId == 'LEASE_OFFSET'
+        assert paymentEntrySums(s.offsetPaymentId)['404400:D'].compareTo(new BigDecimal('10000')) == 0
+        GenericValue refund = from('Payment').where('paymentId', s.refundPaymentId).queryOne()
+        assert refund.paymentTypeId == 'CUSTOMER_REFUND' && refund.statusId == 'PMNT_SENT'
+        assert paymentEntrySums(s.refundPaymentId)['404400:D'].compareTo(new BigDecimal('50000.00')) == 0
+        assert excess.agreementCompleted == true                                  // everything settled
+        assert from('LeaseAgreement').where('leaseAgreementId', excessId).queryOne().statusId == 'LEASEAGR_COMPLETED'
     }
 }

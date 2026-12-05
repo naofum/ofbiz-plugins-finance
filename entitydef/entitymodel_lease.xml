@@ -45,6 +45,9 @@ under the License.
         <field name="taxable" type="indicator"><description>Y when lease payments are subject to consumption tax (default Y)</description></field>
         <field name="taxTimingEnumId" type="id"><description>LEASE_TAX_TIMING: taxable sale per installment or lump sum at the lease start (STEP L5); empty = lease.tax.timing</description></field>
         <field name="reLeaseAnnualFactor" type="fixed-point"><description>STEP L13: default annual re-lease fee / original monthly lease amount (e.g. 1.0 = one month per year); empty = lease.release.annual.factor</description></field>
+        <field name="residualSettlementEnumId" type="id"><description>STEP L19d: LEASE_RESID_SETTLE: LSRS_CLOSED (closed-end, the lessor bears the residual; default) / LSRS_OPEN (open-end, the residual is settled with the lessee at the return)</description></field>
+        <field name="mileageLimitPerMonth" type="fixed-point"><description>STEP L19d: allowed distance per month (km); empty / 0 = no limit</description></field>
+        <field name="excessMileageRate" type="currency-amount"><description>STEP L19d: charge per excess km (tax excluded)</description></field>
         <prim-key field="productId"/>
         <relation type="one" fk-name="FINPRODLS_PROD" rel-entity-name="FinancialProduct">
             <key-map field-name="productId"/>
@@ -173,6 +176,9 @@ under the License.
         <field name="leaseStartDate" type="date-time"><description>expected lease start date (fixed at acceptance in STEP L3)</description></field>
         <field name="firstPaymentDate" type="date-time"></field>
         <field name="createdDate" type="date-time"></field>
+        <field name="residualSettlementEnumId" type="id"><description>STEP L19d: LEASE_RESID_SETTLE: LSRS_CLOSED (closed-end, the lessor bears the residual; default) / LSRS_OPEN (open-end, the residual is settled with the lessee at the return)</description></field>
+        <field name="mileageLimitPerMonth" type="fixed-point"><description>STEP L19d: allowed distance per month (km); empty / 0 = no limit</description></field>
+        <field name="excessMileageRate" type="currency-amount"><description>STEP L19d: charge per excess km (tax excluded)</description></field>
         <prim-key field="leaseQuoteId"/>
         <relation type="one" fk-name="LEASEQT_APP" rel-entity-name="LeaseApplication">
             <key-map field-name="leaseApplicationId"/>
@@ -274,6 +280,9 @@ under the License.
         <field name="completedDate" type="date-time"><description>date the lease was completed by return / ownership transfer (STEP L7)</description></field>
         <field name="splitFromLeaseAgreementId" type="id"><description>STEP L15d: agreement this one was split from (its schedule starts at the first unbilled installment of the original)</description></field>
         <field name="openingPrincipal" type="currency-amount"><description>STEP L15d: principal outstanding taken over at the split (residual included); empty = acquisitionCost</description></field>
+        <field name="residualSettlementEnumId" type="id"><description>STEP L19d: LEASE_RESID_SETTLE: LSRS_CLOSED (closed-end, the lessor bears the residual; default) / LSRS_OPEN (open-end, the residual is settled with the lessee at the return)</description></field>
+        <field name="mileageLimitPerMonth" type="fixed-point"><description>STEP L19d: allowed distance per month (km); empty / 0 = no limit</description></field>
+        <field name="excessMileageRate" type="currency-amount"><description>STEP L19d: charge per excess km (tax excluded)</description></field>
         <prim-key field="leaseAgreementId"/>
         <relation type="one" fk-name="LEASEAGR_FINCTR" rel-entity-name="FinanceContract">
             <key-map field-name="financeContractId"/>
@@ -1499,5 +1508,42 @@ under the License.
         <index name="LEASECH_AGR_IDX">
             <index-field name="leaseAgreementId"/>
         </index>
+    </entity>
+    <!-- ========================================================= -->
+    <!-- STEP L19d: settlement of a returned vehicle (excess       -->
+    <!-- mileage and, for an open-end lease, the residual value).  -->
+    <!-- One row per agreement asset.                              -->
+    <!-- ========================================================= -->
+    <entity entity-name="LeaseVehicleReturnSettlement" package-name="org.apache.ofbiz.finance.lease"
+            title="Settlement of a returned vehicle">
+        <field name="leaseAgreementId" type="id"></field>
+        <field name="assetSeqId" type="id"></field>
+        <field name="settlementDate" type="date-time"></field>
+        <field name="startOdometer" type="fixed-point"><description>km at the lease start</description></field>
+        <field name="endOdometer" type="fixed-point"><description>km at the return</description></field>
+        <field name="usedMonths" type="numeric"><description>months of the allowance (term incl. re-lease, or elapsed months to the termination, rounded up)</description></field>
+        <field name="mileageLimitPerMonth" type="fixed-point"></field>
+        <field name="allowanceKm" type="fixed-point"></field>
+        <field name="drivenKm" type="fixed-point"></field>
+        <field name="excessKm" type="fixed-point"></field>
+        <field name="excessMileageRate" type="currency-amount"></field>
+        <field name="excessLeaseChargeId" type="id"><description>LeaseCharge LSCHG_EXCESS_KM</description></field>
+        <field name="residualSettlementEnumId" type="id"></field>
+        <field name="contractResidual" type="currency-amount"><description>residual of the asset (LeaseAssetSettlement.residualValue)</description></field>
+        <field name="appraisedValue" type="currency-amount"></field>
+        <field name="residualDifference" type="currency-amount"><description>contractResidual - appraisedValue (positive = charged to the lessee, negative = paid to the lessee)</description></field>
+        <field name="residualLeaseChargeId" type="id"><description>LeaseCharge LSCHG_RESIDUAL (shortfall)</description></field>
+        <field name="offsetPaymentId" type="id"><description>excess applied to unpaid lease invoices (core CUSTOMER_PAYMENT, method LEASE_OFFSET)</description></field>
+        <field name="offsetAmount" type="currency-amount"></field>
+        <field name="refundPaymentId" type="id"><description>rest of the excess paid to the lessee (core CUSTOMER_REFUND)</description></field>
+        <field name="refundAmount" type="currency-amount"></field>
+        <field name="createdByUserLogin" type="id-vlong"></field>
+        <field name="createdDate" type="date-time"></field>
+        <prim-key field="leaseAgreementId"/>
+        <prim-key field="assetSeqId"/>
+        <relation type="one" fk-name="LEASEVRS_ASSET" rel-entity-name="LeaseAgreementAsset">
+            <key-map field-name="leaseAgreementId"/>
+            <key-map field-name="assetSeqId"/>
+        </relation>
     </entity>
 </entitymodel>

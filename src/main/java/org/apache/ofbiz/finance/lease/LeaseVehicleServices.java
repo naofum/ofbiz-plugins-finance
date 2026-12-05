@@ -20,6 +20,7 @@
 package org.apache.ofbiz.finance.lease;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.apache.ofbiz.accounting.invoice.InvoiceWorker;
 import org.apache.ofbiz.base.util.Debug;
 import org.apache.ofbiz.base.util.UtilDateTime;
 import org.apache.ofbiz.base.util.UtilMisc;
@@ -38,6 +40,7 @@ import org.apache.ofbiz.entity.GenericValue;
 import org.apache.ofbiz.entity.util.EntityQuery;
 import org.apache.ofbiz.entity.util.EntityUtilProperties;
 import org.apache.ofbiz.finance.common.FinanceContractHelper;
+import org.apache.ofbiz.finance.common.FinanceInterestCalculator;
 import org.apache.ofbiz.finance.common.FinanceWorkEffortHelper;
 import org.apache.ofbiz.service.DispatchContext;
 import org.apache.ofbiz.service.GenericServiceException;
@@ -380,6 +383,239 @@ public final class LeaseVehicleServices {
             Map<String, Object> result = ServiceUtil.returnSuccess();
             result.put("workEffortId", workEffortId);
             result.put("leasePublicChargeDeclIds", declIds);
+            return result;
+        } catch (GenericEntityException | GenericServiceException e) {
+            Debug.logError(e, MODULE);
+            return ServiceUtil.returnError(e.getMessage());
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // STEP L19d: closed-end / open-end and excess mileage
+    // ------------------------------------------------------------------
+
+    public static final String SETTLE_OPEN = "LSRS_OPEN";
+    public static final String PAYMENT_METHOD_OFFSET = "LEASE_OFFSET";
+
+    private static boolean isOpenEnd(GenericValue agreement) {
+        return SETTLE_OPEN.equals(agreement.getString("residualSettlementEnumId"));
+    }
+
+    private static BigDecimal mileageLimit(GenericValue agreement) {
+        BigDecimal limit = agreement.getBigDecimal("mileageLimitPerMonth");
+        return limit == null || limit.signum() <= 0 ? null : limit;
+    }
+
+    /** {@code true} when a returned asset must be settled before the completion (open-end or a mileage limit). */
+    public static boolean needsReturnSettlement(GenericValue agreement) {
+        return isOpenEnd(agreement) || mileageLimit(agreement) != null;
+    }
+
+    /** Months from {@code start} through {@code end} (inclusive), a started month counting in full. */
+    public static int monthsThrough(Timestamp start, Timestamp end) {
+        java.time.Period p = java.time.Period.between(start.toLocalDateTime().toLocalDate(),
+                end.toLocalDateTime().toLocalDate().plusDays(1));
+        return Math.max(p.getYears() * 12 + p.getMonths() + (p.getDays() > 0 ? 1 : 0), 0);
+    }
+
+    /** Odometer at the lease start: the latest reading on / before the start day, else the first reading. */
+    private static BigDecimal startReading(Delegator delegator, String fixedAssetId, Timestamp leaseStart)
+            throws GenericEntityException {
+        List<GenericValue> readings = EntityQuery.use(delegator).from("FixedAssetMeter")
+                .where("fixedAssetId", fixedAssetId, "productMeterTypeId", METER_DISTANCE).orderBy("readingDate")
+                .cache(false).queryList();
+        BigDecimal value = null;
+        for (GenericValue r : readings) {
+            if (!r.getTimestamp("readingDate").after(UtilDateTime.getDayEnd(leaseStart))) {
+                value = r.getBigDecimal("meterValue");
+            }
+        }
+        return value != null ? value : readings.isEmpty() ? null : readings.get(0).getBigDecimal("meterValue");
+    }
+
+    private static void checkResult(Map<String, Object> result) throws GenericServiceException {
+        if (ServiceUtil.isError(result) || ServiceUtil.isFailure(result)) {
+            throw new GenericServiceException(ServiceUtil.getErrorMessage(result));
+        }
+    }
+
+    /**
+     * Settle a returned asset once (excess mileage; residual of an open-end lease), release its charge
+     * hold and complete the lease when possible.
+     */
+    public static Map<String, Object> settleLeaseVehicleReturn(DispatchContext dctx, Map<String, Object> context) {
+        Delegator delegator = dctx.getDelegator();
+        LocalDispatcher dispatcher = dctx.getDispatcher();
+        GenericValue userLogin = (GenericValue) context.get("userLogin");
+        Locale locale = (Locale) context.get("locale");
+        String leaseAgreementId = (String) context.get("leaseAgreementId");
+        String assetSeqId = (String) context.get("assetSeqId");
+        Timestamp settlementDate = dayStart(context.get("settlementDate") != null
+                ? (Timestamp) context.get("settlementDate") : UtilDateTime.nowTimestamp());
+        try {
+            GenericValue agreement = lockAgreement(delegator, leaseAgreementId);
+            if (agreement == null) {
+                return error("FinanceRecordNotFound", UtilMisc.toMap("entityName", "LeaseAgreement", "id", leaseAgreementId), locale);
+            }
+            if (!LeaseTerminationServices.isCollectible(agreement)) {
+                return error("FinanceLeaseChargeRequiresOpen", UtilMisc.toMap("leaseAgreementId", leaseAgreementId), locale);
+            }
+            GenericValue asset = findAsset(delegator, leaseAgreementId, assetSeqId);
+            String assetStatus = asset == null ? null : asset.getString("assetStatusId");
+            if (asset == null || (!LeaseExpiryServices.ASSET_RETURNED.equals(assetStatus)
+                    && !LeaseExpiryServices.ASSET_DISPOSED.equals(assetStatus))) {
+                return error("FinanceLeaseVehicleNotReturned", UtilMisc.toMap("assetSeqId", assetSeqId), locale);
+            }
+            if (EntityQuery.use(delegator).from("LeaseVehicleReturnSettlement")
+                    .where("leaseAgreementId", leaseAgreementId, "assetSeqId", assetSeqId).queryOne() != null) {
+                return error("FinanceLeaseVehicleAlreadySettled", UtilMisc.toMap("assetSeqId", assetSeqId), locale);
+            }
+            boolean openEnd = isOpenEnd(agreement);
+            BigDecimal appraised = (BigDecimal) context.get("appraisedValue");
+            if (openEnd && (appraised == null || appraised.signum() < 0)) {
+                return error("FinanceLeaseVehicleAppraisalRequired", UtilMisc.toMap("assetSeqId", assetSeqId), locale);
+            }
+            String currency = agreement.getString("currencyUomId");
+            int scale = FinanceInterestCalculator.resolveScale(currency, delegator);
+            RoundingMode mode = FinanceInterestCalculator.resolveRoundingMode(currency, delegator);
+            String fixedAssetId = asset.getString("fixedAssetId");
+
+            GenericValue s = delegator.makeValue("LeaseVehicleReturnSettlement");
+            s.set("leaseAgreementId", leaseAgreementId);
+            s.set("assetSeqId", assetSeqId);
+            s.set("settlementDate", settlementDate);
+            s.set("residualSettlementEnumId", agreement.getString("residualSettlementEnumId"));
+
+            // 1. Excess mileage.
+            BigDecimal limit = mileageLimit(agreement);
+            BigDecimal excessKm = BigDecimal.ZERO;
+            if (limit != null && UtilValidate.isNotEmpty(fixedAssetId)) {
+                BigDecimal end = (BigDecimal) context.get("endOdometer");
+                if (end != null) {
+                    Map<String, Object> err = storeMeter(delegator, fixedAssetId, end, settlementDate, null, locale);
+                    if (err != null) {
+                        return err;
+                    }
+                } else {
+                    GenericValue last = latestMeter(delegator, fixedAssetId);
+                    end = last == null ? null : last.getBigDecimal("meterValue");
+                }
+                BigDecimal start = context.get("startOdometer") != null ? (BigDecimal) context.get("startOdometer")
+                        : startReading(delegator, fixedAssetId, agreement.getTimestamp("leaseStartDate"));
+                if (start == null || end == null) {
+                    return error("FinanceLeaseVehicleMeterMissing", UtilMisc.toMap("assetSeqId", assetSeqId), locale);
+                }
+                GenericValue termination = LeaseTerminationServices.findTermination(delegator, leaseAgreementId);
+                Timestamp until = termination != null ? termination.getTimestamp("terminationDate")
+                        : LeaseReLeaseServices.effectiveEndDate(delegator, agreement);
+                int months = monthsThrough(agreement.getTimestamp("leaseStartDate"), until);
+                BigDecimal allowance = limit.multiply(BigDecimal.valueOf(months));
+                BigDecimal driven = end.subtract(start).max(BigDecimal.ZERO);
+                excessKm = driven.subtract(allowance).max(BigDecimal.ZERO);
+                BigDecimal rate = agreement.getBigDecimal("excessMileageRate");
+                s.set("startOdometer", start);
+                s.set("endOdometer", end);
+                s.set("usedMonths", (long) months);
+                s.set("mileageLimitPerMonth", limit);
+                s.set("allowanceKm", allowance);
+                s.set("drivenKm", driven);
+                s.set("excessKm", excessKm);
+                s.set("excessMileageRate", rate);
+                if (excessKm.signum() > 0 && rate != null && rate.signum() > 0) {
+                    Map<String, Object> charged = LeaseChargeServices.createLeaseCharge(dctx, UtilMisc.toMap(
+                            "leaseAgreementId", leaseAgreementId, "leaseChargeTypeId", "LSCHG_EXCESS_KM", "assetSeqId", assetSeqId,
+                            "quantity", excessKm, "unitPrice", rate, "chargeDate", settlementDate,
+                            "description", "Excess mileage " + excessKm.stripTrailingZeros().toPlainString() + " km",
+                            "userLogin", userLogin, "locale", locale));
+                    checkResult(charged);
+                    s.set("excessLeaseChargeId", charged.get("leaseChargeId"));
+                }
+            }
+
+            // 2. Residual of an open-end lease.
+            BigDecimal difference = BigDecimal.ZERO;
+            BigDecimal offset = BigDecimal.ZERO;
+            BigDecimal refund = BigDecimal.ZERO;
+            if (openEnd) {
+                GenericValue returned = EntityQuery.use(delegator).from("LeaseAssetSettlement")
+                        .where("leaseAgreementId", leaseAgreementId, "assetSeqId", assetSeqId).queryOne();
+                BigDecimal residual = returned == null || returned.getBigDecimal("residualValue") == null ? BigDecimal.ZERO
+                        : returned.getBigDecimal("residualValue");
+                appraised = appraised.setScale(scale, mode);
+                difference = residual.subtract(appraised);
+                s.set("contractResidual", residual);
+                s.set("appraisedValue", appraised);
+                s.set("residualDifference", difference);
+                if (difference.signum() > 0) {
+                    Map<String, Object> charged = LeaseChargeServices.createLeaseCharge(dctx, UtilMisc.toMap(
+                            "leaseAgreementId", leaseAgreementId, "leaseChargeTypeId", "LSCHG_RESIDUAL", "assetSeqId", assetSeqId,
+                            "amount", difference, "chargeDate", settlementDate,
+                            "description", "Residual settlement (residual " + residual + ", appraised " + appraised + ")",
+                            "userLogin", userLogin, "locale", locale));
+                    checkResult(charged);
+                    s.set("residualLeaseChargeId", charged.get("leaseChargeId"));
+                } else if (difference.signum() < 0) {
+                    BigDecimal owed = difference.negate();
+                    BigDecimal open = BigDecimal.ZERO;
+                    for (GenericValue invoice : LeaseAccountingServices.openInvoices(delegator, agreement)) {
+                        open = open.add(InvoiceWorker.getInvoiceNotApplied(invoice));
+                    }
+                    offset = owed.min(open);
+                    if (offset.signum() > 0) {
+                        // Offset against the unpaid lease invoices (no cash: Dr residual settlement / Cr receivable).
+                        Map<String, Object> paid = LeaseAccountingServices.receiveLeasePayment(dctx, UtilMisc.toMap(
+                                "leaseAgreementId", leaseAgreementId, "amount", offset,
+                                "paymentMethodTypeId", PAYMENT_METHOD_OFFSET, "effectiveDate", settlementDate,
+                                "userLogin", userLogin, "locale", locale));
+                        checkResult(paid);
+                        s.set("offsetPaymentId", paid.get("paymentId"));
+                    }
+                    refund = owed.subtract(offset);
+                    if (refund.signum() > 0) {
+                        String glAccountId = org.apache.ofbiz.finance.common.FinanceGlHelper.findGlAccountId(delegator,
+                                agreement.getString("organizationPartyId"), "LEASE_RESID_SETTLE");
+                        if (glAccountId == null) {
+                            throw new GenericServiceException("No GL account of type LEASE_RESID_SETTLE is configured for "
+                                    + agreement.getString("organizationPartyId"));
+                        }
+                        Map<String, Object> payInput = new java.util.HashMap<>();
+                        payInput.put("paymentTypeId", "CUSTOMER_REFUND");
+                        payInput.put("partyIdFrom", agreement.getString("organizationPartyId"));
+                        payInput.put("partyIdTo", agreement.getString("lesseePartyId"));
+                        payInput.put("statusId", "PMNT_SENT");
+                        payInput.put("paymentMethodTypeId", UtilValidate.isNotEmpty((String) context.get("paymentMethodTypeId"))
+                                ? context.get("paymentMethodTypeId") : "EFT_ACCOUNT");
+                        payInput.put("amount", refund);
+                        payInput.put("currencyUomId", currency);
+                        payInput.put("effectiveDate", settlementDate);
+                        payInput.put("overrideGlAccountId", glAccountId);
+                        payInput.put("comments", "Lease residual settlement refund " + leaseAgreementId + "/" + assetSeqId);
+                        payInput.put("userLogin", userLogin);
+                        Map<String, Object> pay = dispatcher.runSync("createPayment", payInput);
+                        checkResult(pay);
+                        org.apache.ofbiz.finance.common.FinanceGlHelper.postUnposted(delegator, dispatcher, "paymentId",
+                                (String) pay.get("paymentId"), userLogin);
+                        s.set("refundPaymentId", pay.get("paymentId"));
+                    }
+                }
+            }
+            s.set("offsetAmount", offset);
+            s.set("refundAmount", refund);
+            s.set("createdByUserLogin", userLogin == null ? null : userLogin.getString("userLoginId"));
+            s.set("createdDate", UtilDateTime.nowTimestamp());
+            s.create();
+
+            // 3. Release the hold of the asset; complete the lease when possible.
+            boolean completed = LeaseChargeServices.releaseHold(dctx, findAgreement(delegator, leaseAgreementId), assetSeqId,
+                    userLogin, locale);
+            Map<String, Object> result = ServiceUtil.returnSuccess();
+            result.put("excessKm", excessKm);
+            result.put("excessLeaseChargeId", s.getString("excessLeaseChargeId"));
+            result.put("residualDifference", difference);
+            result.put("residualLeaseChargeId", s.getString("residualLeaseChargeId"));
+            result.put("offsetAmount", offset);
+            result.put("refundAmount", refund);
+            result.put("agreementCompleted", completed);
             return result;
         } catch (GenericEntityException | GenericServiceException e) {
             Debug.logError(e, MODULE);

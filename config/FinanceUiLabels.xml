@@ -2957,4 +2957,68 @@ under the License.
         <value xml:lang="en">Empty = annual amount of the rate class x years of the new certificate (booked as public charge expense)</value>
         <value xml:lang="ja">空欄は税額区分の年額 × 新しい車検証の年数（公租公課の費用として計上）</value>
     </property>
+    <property key="FinanceLeaseResidualSettlement">
+        <value xml:lang="en">Residual settlement</value>
+        <value xml:lang="ja">残価の精算（クローズドエンド／オープンエンド）</value>
+    </property>
+    <property key="FinanceLeaseMileageLimit">
+        <value xml:lang="en">Mileage limit (km / month)</value>
+        <value xml:lang="ja">走行距離の上限（km／月）</value>
+    </property>
+    <property key="FinanceLeaseExcessMileageRate">
+        <value xml:lang="en">Excess mileage rate (per km)</value>
+        <value xml:lang="ja">超過走行の単価（1km あたり）</value>
+    </property>
+    <property key="FinanceLeaseVehicleReturnSettlement">
+        <value xml:lang="en">Return settlement</value>
+        <value xml:lang="ja">返却時の精算</value>
+    </property>
+    <property key="FinanceLeaseAppraisedValue">
+        <value xml:lang="en">Appraised value</value>
+        <value xml:lang="ja">査定額</value>
+    </property>
+    <property key="FinanceLeaseAppraisedValueTooltip">
+        <value xml:lang="en">Required for an open-end lease (tax excluded)</value>
+        <value xml:lang="ja">オープンエンドでは必須（税抜）</value>
+    </property>
+    <property key="FinanceLeaseSettleReturn">
+        <value xml:lang="en">Settle the return</value>
+        <value xml:lang="ja">返却を精算する</value>
+    </property>
+    <property key="FinanceLeaseDrivenKm">
+        <value xml:lang="en">Driven (km)</value>
+        <value xml:lang="ja">走行距離（km）</value>
+    </property>
+    <property key="FinanceLeaseAllowanceKm">
+        <value xml:lang="en">Allowance (km)</value>
+        <value xml:lang="ja">許容距離（km）</value>
+    </property>
+    <property key="FinanceLeaseExcessKm">
+        <value xml:lang="en">Excess (km)</value>
+        <value xml:lang="ja">超過（km）</value>
+    </property>
+    <property key="FinanceLeaseResidualDifference">
+        <value xml:lang="en">Residual - appraised</value>
+        <value xml:lang="ja">残価 − 査定額</value>
+    </property>
+    <property key="FinanceLeaseOffsetAmount">
+        <value xml:lang="en">Offset against unpaid</value>
+        <value xml:lang="ja">未払への充当</value>
+    </property>
+    <property key="FinanceLeaseVehicleNotReturned">
+        <value xml:lang="en">Asset ${assetSeqId} is not returned</value>
+        <value xml:lang="ja">物件 ${assetSeqId} は返還されていません</value>
+    </property>
+    <property key="FinanceLeaseVehicleAlreadySettled">
+        <value xml:lang="en">The return of asset ${assetSeqId} is already settled</value>
+        <value xml:lang="ja">物件 ${assetSeqId} の返却は精算済みです</value>
+    </property>
+    <property key="FinanceLeaseVehicleAppraisalRequired">
+        <value xml:lang="en">The appraised value of asset ${assetSeqId} is required (open-end lease)</value>
+        <value xml:lang="ja">オープンエンドのため、物件 ${assetSeqId} の査定額が必要です</value>
+    </property>
+    <property key="FinanceLeaseVehicleMeterMissing">
+        <value xml:lang="en">The odometer at the start and at the return of asset ${assetSeqId} is required (mileage limit)</value>
+        <value xml:lang="ja">走行距離の上限があるため、物件 ${assetSeqId} の開始時と返却時の走行距離が必要です</value>
+    </property>
 </resource>

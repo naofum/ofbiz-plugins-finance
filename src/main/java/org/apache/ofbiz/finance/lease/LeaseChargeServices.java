@@ -403,7 +403,7 @@ public final class LeaseChargeServices {
     }
 
     /** Clear the hold of an asset and complete the lease when possible; true when completed. */
-    private static boolean releaseHold(DispatchContext dctx, GenericValue agreement, String assetSeqId,
+    public static boolean releaseHold(DispatchContext dctx, GenericValue agreement, String assetSeqId,
             GenericValue userLogin, Locale locale) throws GenericEntityException, GenericServiceException {
         Delegator delegator = dctx.getDelegator();
         GenericValue asset = EntityQuery.use(delegator).from("LeaseAgreementAsset")

@@ -65,7 +65,16 @@ under the License.
                 </entity-options>
             </drop-down>
         </field>
-        <field name="submitButton" title="${uiLabelMap.CommonSave}"><submit button-type="button"/></field>
+        <field name="residualSettlementEnumId" title="${uiLabelMap.FinanceLeaseResidualSettlement}">
+            <drop-down allow-empty="true">
+                <entity-options entity-name="Enumeration" key-field-name="enumId" description="${description}">
+                    <entity-constraint name="enumTypeId" value="LEASE_RESID_SETTLE"/>
+                    <entity-order-by field-name="sequenceId"/>
+                </entity-options>
+            </drop-down>
+        </field>
+        <field name="mileageLimitPerMonth" title="${uiLabelMap.FinanceLeaseMileageLimit}"><text size="10"/></field>
+        <field name="excessMileageRate" title="${uiLabelMap.FinanceLeaseExcessMileageRate}"><text size="10"/></field>        <field name="submitButton" title="${uiLabelMap.CommonSave}"><submit button-type="button"/></field>
     </form>
 
     <grid name="ListFinancialProductLeaseAssetTypes" list-name="allowedAssetTypes" paginate="false"
@@ -294,6 +303,16 @@ under the License.
             </drop-down>
         </field>
         <field name="leaseStartDate" title="${uiLabelMap.FinanceLeaseExpectedStartDate}"><date-time type="date"/></field>
+        <field name="residualSettlementEnumId" title="${uiLabelMap.FinanceLeaseResidualSettlement}">
+            <drop-down allow-empty="true">
+                <entity-options entity-name="Enumeration" key-field-name="enumId" description="${description}">
+                    <entity-constraint name="enumTypeId" value="LEASE_RESID_SETTLE"/>
+                    <entity-order-by field-name="sequenceId"/>
+                </entity-options>
+            </drop-down>
+        </field>
+        <field name="mileageLimitPerMonth" title="${uiLabelMap.FinanceLeaseMileageLimit}"><text size="10"/></field>
+        <field name="excessMileageRate" title="${uiLabelMap.FinanceLeaseExcessMileageRate}"><text size="10"/></field>
         <field name="submitButton" title="${uiLabelMap.FinanceGenerateQuote}"><submit button-type="button"/></field>
     </form>
 
@@ -584,6 +603,31 @@ under the License.
         <field name="chargePendingFlag" title="${uiLabelMap.FinanceLeaseChargeHold}"><display/></field>
     </grid>
 
+    <!-- STEP L19d: settlement of a returned vehicle -->
+    <form name="SettleLeaseVehicleReturn" type="single" target="settleLeaseVehicleReturn">
+        <field name="leaseAgreementId"><hidden value="${leaseAgreement.leaseAgreementId}"/></field>
+        <field name="assetSeqId" title="${uiLabelMap.FinanceLeaseAssetSeqId}">
+            <drop-down allow-empty="false"><list-options list-name="unsettledReturns" key-name="assetSeqId" description="${assetSeqId} ${assetName}"/></drop-down>
+        </field>
+        <field name="appraisedValue" title="${uiLabelMap.FinanceLeaseAppraisedValue}" tooltip="${uiLabelMap.FinanceLeaseAppraisedValueTooltip}"><text size="15"/></field>
+        <field name="endOdometer" title="${uiLabelMap.FinanceLeaseVehicleOdometer}"><text size="12"/></field>
+        <field name="settlementDate" title="${uiLabelMap.FinanceLeaseSettlementDate}" tooltip="${uiLabelMap.FinanceLeaseDefaultToday}"><date-time type="date"/></field>
+        <field name="submitButton" title="${uiLabelMap.FinanceLeaseSettleReturn}"><submit button-type="button"/></field>
+    </form>
+
+    <grid name="ListLeaseVehicleReturnSettlements" list-name="returnSettlements" paginate="false"
+            odd-row-style="alternate-row" header-row-style="header-row-2" default-table-style="basic-table hover-bar">
+        <field name="assetSeqId" title="${uiLabelMap.FinanceLeaseAssetSeqId}"><display/></field>
+        <field name="settlementDate" title="${uiLabelMap.FinanceLeaseSettlementDate}"><display type="date"/></field>
+        <field name="drivenKm" title="${uiLabelMap.FinanceLeaseDrivenKm}"><display/></field>
+        <field name="allowanceKm" title="${uiLabelMap.FinanceLeaseAllowanceKm}"><display/></field>
+        <field name="excessKm" title="${uiLabelMap.FinanceLeaseExcessKm}"><display/></field>
+        <field name="contractResidual" title="${uiLabelMap.FinanceLeaseResidualValue}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="appraisedValue" title="${uiLabelMap.FinanceLeaseAppraisedValue}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="residualDifference" title="${uiLabelMap.FinanceLeaseResidualDifference}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="offsetAmount" title="${uiLabelMap.FinanceLeaseOffsetAmount}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="refundAmount" title="${uiLabelMap.FinanceLeaseAdvanceRefunded}"><display type="currency" currency="${currencyUomId}"/></field>
+    </grid>
     <!-- STEP L19b: ad-hoc charges -->
     <form name="CreateLeaseCharge" type="single" target="createLeaseCharge">
         <field name="leaseAgreementId"><hidden value="${leaseAgreement.leaseAgreementId}"/></field>

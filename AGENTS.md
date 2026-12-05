@@ -61,6 +61,7 @@
 - 自動車リース（STEP L19、`SPEC_LEASE.md` 21 章）：車台番号は core `FixedAssetIdent`（`VIN`）、車検証は core `FixedAssetRegistration` の 1 行（`thruDate`＝車検満了日、車検ごとに行を足す）、走行距離は core `FixedAssetMeter`（`DISTANCE`）で持ち、finance に重複した列を作らない。物件種別ごとの必須項目は `LeaseAssetTypeProfile` / `LeaseAssetTypeIdentReq`（親の種別をたどる、`LeaseVehicleServices.profile`）で、検収時に確認する。車検タスクは `FINWE_INSPECTION`（契約×物件×満了日で 1 件）。
 - 都度請求（STEP L19b、`SPEC_LEASE.md` 21.7）：リース料表以外の請求は `createLeaseCharge`（`LeaseCharge`、業務STATUS `LSCHG_*`）だけで作る。貸方の科目と消費税の既定は `LeaseChargeType`、税率は請求日のもの。都度請求の請求書は `LeaseChargeServices.chargeInvoices` で契約の請求書の一覧（入金・前受金・延滞・完了・将来キャッシュフロー）に含め、延滞では遅延損害金の計算基礎に入れない。返還した物件の `chargePendingFlag` が Y の間は完了しない。取消は入金・充当のない請求だけ（`cancelLeaseCharge`、理由必須）。
 - 法定費用・保険（STEP L19c、`SPEC_LEASE.md` 21.8）：構成要素の消費税の既定は `LeaseComponentRevenueAccount.defaultTaxClassEnumId`（`LeaseComponentSettings.defaultTaxClass`）。重量税のように車検ごとに納める税目は `LeasePublicChargeType.assessmentEventEnumId=LSPC_EVT_INSPECT` で、毎年の申告に入れず、`recordLeaseVehicleInspection` で申告・納付する（`declareInspectionCharges`）。
+- クローズドエンド／オープンエンド・超過走行（STEP L19d、`SPEC_LEASE.md` 21.9）：条件（`residualSettlementEnumId`・`mileageLimitPerMonth`・`excessMileageRate`）は商品の既定から見積で決め、契約へ写す。オープンエンドか上限のある契約は返還で自動的に精算待ちにし、`settleLeaseVehicleReturn`（物件ごとに 1 回、`LeaseVehicleReturnSettlement`）で超過走行と残価を都度請求・充当（`LEASE_OFFSET`）・返金し、精算待ちを外す。
 
 ## Data Rules
 - `data/*TypeData.xml` はseed、`data/*DemoData.xml` はdemo、`testdef/data/*` はテスト専用。用途を混在させない。

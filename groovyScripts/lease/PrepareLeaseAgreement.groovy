@@ -235,3 +235,10 @@ context.leaseCharges = from('LeaseCharge').where('leaseAgreementId', leaseAgreem
     return row
 }
 context.cancellableCharges = context.leaseCharges.findAll { it.canCancel }
+
+// STEP L19d: return settlement (excess mileage, open-end residual).
+context.returnSettlements = from('LeaseVehicleReturnSettlement').where('leaseAgreementId', leaseAgreement.leaseAgreementId)
+        .orderBy('assetSeqId').queryList()
+Set settledSeqs = context.returnSettlements.collect { it.assetSeqId } as Set
+context.unsettledReturns = context.canCharge && org.apache.ofbiz.finance.lease.LeaseVehicleServices.needsReturnSettlement(leaseAgreement)
+        ? context.assetLines.findAll { (it.assetStatusId in ['LSAST_RETURNED', 'LSAST_DISPOSED']) && !settledSeqs.contains(it.assetSeqId) } : []

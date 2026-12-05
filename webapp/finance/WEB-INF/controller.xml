@@ -789,6 +789,17 @@ under the License.
             <redirect-parameter name="leaseAgreementId"/>
         </response>
     </request-map>
+    <!-- STEP L19d: settlement of a returned vehicle -->
+    <request-map uri="settleLeaseVehicleReturn">
+        <security https="true" auth="true"/>
+        <event type="service" invoke="settleLeaseVehicleReturn"/>
+        <response name="success" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+        <response name="error" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+    </request-map>
     <!-- STEP L19b: ad-hoc charges -->
     <request-map uri="createLeaseCharge">
         <security https="true" auth="true"/>

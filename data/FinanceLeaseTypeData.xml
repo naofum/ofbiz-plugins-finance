@@ -346,9 +346,12 @@ under the License.
     <GlAccount glAccountId="404300" accountCode="404300" glAccountClassId="REVENUE" glAccountTypeId="LEASE_CHARGE_REV" glResourceTypeId="MONEY" accountName="LEASE ANCILLARY CHARGE REVENUE"/>
     <GlAccountType description="Advances paid for lessees (立替金)" glAccountTypeId="LEASE_ADVANCES_PAID" hasTable="N" parentTypeId="CURRENT_ASSET"/>
     <GlAccount glAccountId="129500" accountCode="129500" glAccountClassId="CURRENT_ASSET" glAccountTypeId="LEASE_ADVANCES_PAID" glResourceTypeId="MONEY" accountName="ADVANCES PAID FOR LESSEES"/>
+    <!-- STEP L19d: residual value settlement (defined here: LSCHG_RESIDUAL below credits it). -->
+    <GlAccountType description="Residual value settlement with the lessee (残価精算損益)" glAccountTypeId="LEASE_RESID_SETTLE" hasTable="N" parentTypeId="SALES_ACCOUNT"/>
+    <GlAccount glAccountId="404400" accountCode="404400" glAccountClassId="REVENUE" glAccountTypeId="LEASE_RESID_SETTLE" glResourceTypeId="MONEY" accountName="LEASE RESIDUAL SETTLEMENT"/>
     <LeaseChargeType leaseChargeTypeId="LSCHG_RESTORATION" description="Restoration (原状回復費)" glAccountTypeId="LEASE_CHARGE_REV" defaultTaxClassEnumId="LSTAX_TAXABLE" sequenceNum="1"/>
     <LeaseChargeType leaseChargeTypeId="LSCHG_EXCESS_KM" description="Excess mileage (超過走行料)" glAccountTypeId="LEASE_CHARGE_REV" defaultTaxClassEnumId="LSTAX_TAXABLE" sequenceNum="2"/>
-    <LeaseChargeType leaseChargeTypeId="LSCHG_RESIDUAL" description="Residual value settlement (残価精算)" glAccountTypeId="LEASE_CHARGE_REV" defaultTaxClassEnumId="LSTAX_TAXABLE" sequenceNum="3"/>
+    <LeaseChargeType leaseChargeTypeId="LSCHG_RESIDUAL" description="Residual value settlement (残価精算)" glAccountTypeId="LEASE_RESID_SETTLE" defaultTaxClassEnumId="LSTAX_TAXABLE" sequenceNum="3"/>
     <LeaseChargeType leaseChargeTypeId="LSCHG_EXPENSE" description="Expenses paid for the lessee (実費・立替)" glAccountTypeId="LEASE_ADVANCES_PAID" defaultTaxClassEnumId="LSTAX_NONTAX" sequenceNum="4"/>
     <LeaseChargeType leaseChargeTypeId="LSCHG_FINE" description="Fines and penalties paid for the lessee (反則金等・立替)" glAccountTypeId="LEASE_ADVANCES_PAID" defaultTaxClassEnumId="LSTAX_NONTAX" sequenceNum="5"/>
     <LeaseChargeType leaseChargeTypeId="LSCHG_OTHER" description="Other charge (その他)" glAccountTypeId="LEASE_CHARGE_REV" defaultTaxClassEnumId="LSTAX_TAXABLE" sequenceNum="9"/>
@@ -370,4 +373,11 @@ under the License.
     <EnumerationType description="Lease public charge assessment event" enumTypeId="LEASE_PCHG_EVENT" hasTable="N"/>
     <Enumeration description="Annual declaration (毎年の申告)" enumCode="ANNUAL" enumId="LSPC_EVT_ANNUAL" sequenceId="01" enumTypeId="LEASE_PCHG_EVENT"/>
     <Enumeration description="At each vehicle inspection (車検ごと)" enumCode="INSPECT" enumId="LSPC_EVT_INSPECT" sequenceId="02" enumTypeId="LEASE_PCHG_EVENT"/>
+    <!-- STEP L19d: closed-end / open-end and excess mileage (SPEC_LEASE.md 21.9). -->
+    <EnumerationType description="Lease residual value settlement" enumTypeId="LEASE_RESID_SETTLE" hasTable="N"/>
+    <Enumeration description="Closed-end (クローズドエンド、残価は貸手の負担)" enumCode="CLOSED" enumId="LSRS_CLOSED" sequenceId="01" enumTypeId="LEASE_RESID_SETTLE"/>
+    <Enumeration description="Open-end (オープンエンド、残価を借手と精算)" enumCode="OPEN" enumId="LSRS_OPEN" sequenceId="02" enumTypeId="LEASE_RESID_SETTLE"/>
+    <!-- Payment method of an amount owed to the lessee that is offset against its unpaid lease invoices
+         (no cash; the organization maps it to the residual settlement account, PaymentMethodTypeGlAccount). -->
+    <PaymentMethodType paymentMethodTypeId="LEASE_OFFSET" description="Lease offset (相殺)"/>
 </entity-engine-xml>

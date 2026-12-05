@@ -450,7 +450,21 @@ under the License.
                                         <screenlet title="${uiLabelMap.FinanceLeasePaymentReceipts}">
                                             <include-grid name="ListLeasePaymentReceipts" location="component://finance/widget/FinanceLeaseForms.xml"/>
                                         </screenlet>
-                                        <!-- STEP L19b: ad-hoc charges -->
+                                        <!-- STEP L19d: settlement of a returned vehicle -->
+                                        <section>
+                                            <condition><or><not><if-empty field="unsettledReturns"/></not><not><if-empty field="returnSettlements"/></not></or></condition>
+                                            <widgets>
+                                                <screenlet title="${uiLabelMap.FinanceLeaseVehicleReturnSettlement}">
+                                                    <section>
+                                                        <condition><not><if-empty field="unsettledReturns"/></not></condition>
+                                                        <widgets>
+                                                            <include-form name="SettleLeaseVehicleReturn" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                                        </widgets>
+                                                    </section>
+                                                    <include-grid name="ListLeaseVehicleReturnSettlements" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                                </screenlet>
+                                            </widgets>
+                                        </section>                                        <!-- STEP L19b: ad-hoc charges -->
                                         <screenlet title="${uiLabelMap.FinanceLeaseCharges}">
                                             <section>
                                                 <condition><if-compare field="canCharge" operator="equals" value="true" type="Boolean"/></condition>

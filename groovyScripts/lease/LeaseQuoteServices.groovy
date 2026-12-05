@@ -136,6 +136,17 @@ Map createLeaseQuote() {
     }
     // Consumption tax rate at the expected lease start (STEP L5); fixed again at the actual start (acceptance).
     Timestamp expectedStart = UtilDateTime.getDayStart((Timestamp) (param('leaseStartDate') ?: UtilDateTime.nowTimestamp()))
+    // STEP L19d: closed-end / open-end and the mileage limit (product defaults, changeable per quote).
+    String residualSettlement = param('residualSettlementEnumId') ?: terms.residualSettlementEnumId ?: 'LSRS_CLOSED'
+    GenericValue settleEnum = from('Enumeration').where('enumId', residualSettlement).cache().queryOne()
+    if (settleEnum == null || settleEnum.enumTypeId != 'LEASE_RESID_SETTLE') {
+        return error(label('FinanceLeaseEnumInvalid', [field: 'residualSettlementEnumId', value: residualSettlement]))
+    }
+    BigDecimal mileageLimit = (param('mileageLimitPerMonth') as BigDecimal) ?: terms.getBigDecimal('mileageLimitPerMonth')
+    BigDecimal excessRate = (param('excessMileageRate') as BigDecimal) ?: terms.getBigDecimal('excessMileageRate')
+    if ((mileageLimit != null && mileageLimit.signum() < 0) || (excessRate != null && excessRate.signum() < 0)) {
+        return error(label('FinanceLeaseEnumInvalid', [field: 'mileageLimitPerMonth / excessMileageRate', value: "${mileageLimit} / ${excessRate}"]))
+    }
     BigDecimal taxRate = LeaseTaxHelper.resolveRate(delegator, application.productId as String, expectedStart).rate
 
     LeaseCalculator.Result calc
@@ -180,6 +191,9 @@ Map createLeaseQuote() {
             totalTaxAmount     : calc.totalTaxAmount,
             leaseStartDate     : start,
             firstPaymentDate   : firstPayment,
+            residualSettlementEnumId: residualSettlement,
+            mileageLimitPerMonth: mileageLimit,
+            excessMileageRate  : excessRate,
             createdDate        : now]).create()
 
     assets.each { GenericValue a ->
@@ -433,7 +447,8 @@ Map createLeaseAgreement() {
             agreementDate      : agreementDate])
     ['currencyUomId', 'paymentTimingEnumId', 'calcMethodEnumId', 'acquisitionCost', 'residualValue', 'termMonths',
      'monthlyLeaseAmount', 'monthlyRateFactor', 'calcInterestRate', 'totalLeaseAmount', 'totalInterestAmount',
-     'taxRate', 'totalTaxAmount', 'firstPaymentDate'].each { String f -> agreement.set(f, quote.get(f)) }
+     'taxRate', 'totalTaxAmount', 'firstPaymentDate',
+     'residualSettlementEnumId', 'mileageLimitPerMonth', 'excessMileageRate'].each { String f -> agreement.set(f, quote.get(f)) }
     agreement.create()
 
     // Snapshot the confirmed lease payment schedule (revision 1) and the assets.

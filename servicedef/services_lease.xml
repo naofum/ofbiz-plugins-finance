@@ -162,6 +162,9 @@ under the License.
         <attribute name="residualValue" type="BigDecimal" mode="IN" optional="true"><description>defaults to acquisition cost x product residual value rate</description></attribute>
         <attribute name="paymentTimingEnumId" type="String" mode="IN" optional="true"><description>defaults to the product payment timing</description></attribute>
         <attribute name="leaseStartDate" type="Timestamp" mode="IN" optional="true"><description>expected lease start; defaults to today</description></attribute>
+        <attribute name="residualSettlementEnumId" type="String" mode="IN" optional="true"><description>STEP L19d: LSRS_CLOSED / LSRS_OPEN; defaults to the product (else closed-end)</description></attribute>
+        <attribute name="mileageLimitPerMonth" type="BigDecimal" mode="IN" optional="true"><description>STEP L19d: km per month; defaults to the product</description></attribute>
+        <attribute name="excessMileageRate" type="BigDecimal" mode="IN" optional="true"><description>STEP L19d: per excess km; defaults to the product</description></attribute>
         <attribute name="components" type="List" mode="IN" optional="true"><description>STEP L9: lease payment components. Each entry is a Map with componentTypeEnumId, monthlyAmount, taxClassEnumId (LEASE_TAX_CLASS, default taxable), revenueTreatmentEnumId (LEASE_CMP_REVENUE, default separate) and an optional description.</description></attribute>
         <attribute name="leaseQuoteId" type="String" mode="OUT" optional="false"/>
     </service>
@@ -383,6 +386,7 @@ under the License.
         <attribute name="returnDate" type="Timestamp" mode="IN" optional="true"/>
         <attribute name="comments" type="String" mode="IN" optional="true"/>
         <attribute name="assigneePartyId" type="String" mode="IN" optional="true"><description>assignee of the disposal task</description></attribute>
+        <!-- STEP L19d: an open-end or mileage-limited lease always holds the returned asset for the settlement (settleLeaseVehicleReturn) -->
         <attribute name="holdForCharges" type="String" mode="IN" optional="true"><description>STEP L19b: Y = the lease is not completed until the charges of the asset are billed (setLeaseChargeHold / createLeaseCharge releaseHold=Y)</description></attribute>
         <attribute name="agreementCompleted" type="Boolean" mode="OUT" optional="true"/>
     </service>
@@ -938,6 +942,31 @@ under the License.
         <attribute name="leaseAgreementId" type="String" mode="IN" optional="false"/>
         <attribute name="assetSeqId" type="String" mode="IN" optional="false"/>
         <attribute name="chargePendingFlag" type="String" mode="IN" optional="false"><description>Y / N</description></attribute>
+        <attribute name="agreementCompleted" type="Boolean" mode="OUT" optional="true"/>
+    </service>
+
+    <!-- STEP L19d: settlement of a returned vehicle (SPEC_LEASE.md 21.9) -->
+    <service name="settleLeaseVehicleReturn" engine="java" transaction-timeout="600"
+            location="org.apache.ofbiz.finance.lease.LeaseVehicleServices" invoke="settleLeaseVehicleReturn" auth="true">
+        <description>Settle a returned asset of an ACTIVE / TERMINATED / SPLIT lease once: the excess mileage (allowance = km per
+            month x months of the term incl. re-lease, or elapsed months to the termination rounded up; charged as LSCHG_EXCESS_KM)
+            and, for an open-end lease, the residual (contract residual - appraised value: a shortfall is charged as LSCHG_RESIDUAL,
+            an excess is first offset against the unpaid lease invoices and the rest refunded). Then the charge hold of the asset is
+            released and the lease is completed when every other condition holds.</description>
+        <permission-service service-name="financeBillingPermission" main-action="CREATE"/>
+        <attribute name="leaseAgreementId" type="String" mode="IN" optional="false"/>
+        <attribute name="assetSeqId" type="String" mode="IN" optional="false"/>
+        <attribute name="appraisedValue" type="BigDecimal" mode="IN" optional="true"><description>required for an open-end lease</description></attribute>
+        <attribute name="endOdometer" type="BigDecimal" mode="IN" optional="true"><description>km at the return (recorded); empty = the latest reading</description></attribute>
+        <attribute name="startOdometer" type="BigDecimal" mode="IN" optional="true"><description>km at the start; empty = the reading at / before the lease start (else the first reading)</description></attribute>
+        <attribute name="settlementDate" type="Timestamp" mode="IN" optional="true"/>
+        <attribute name="paymentMethodTypeId" type="String" mode="IN" optional="true"><description>refund method, defaults to EFT_ACCOUNT</description></attribute>
+        <attribute name="excessKm" type="BigDecimal" mode="OUT" optional="true"/>
+        <attribute name="excessLeaseChargeId" type="String" mode="OUT" optional="true"/>
+        <attribute name="residualDifference" type="BigDecimal" mode="OUT" optional="true"/>
+        <attribute name="residualLeaseChargeId" type="String" mode="OUT" optional="true"/>
+        <attribute name="offsetAmount" type="BigDecimal" mode="OUT" optional="true"/>
+        <attribute name="refundAmount" type="BigDecimal" mode="OUT" optional="true"/>
         <attribute name="agreementCompleted" type="Boolean" mode="OUT" optional="true"/>
     </service>
 </services>
