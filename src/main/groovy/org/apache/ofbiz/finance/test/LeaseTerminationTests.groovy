@@ -246,6 +246,28 @@ class LeaseTerminationTests extends OFBizTestCase {
         assert ds['403700:C'].compareTo(new BigDecimal('1000.00')) == 0
     }
 
+    // Assets returned before the last payment: the payment that settles the last invoice completes the agreement.
+    void testTerminatedCompletesOnLastPayment() {
+        GenericValue userLogin = admin()
+        String agreementId = activeLease(userLogin, 'TEST_LEASEPROD_USD', LocalDate.now().minusMonths(6).minusDays(10), 60L)
+        ok(dispatcher.runSync('terminateLeaseAgreement', [leaseAgreementId: agreementId, reason: 'Office closed',
+                userLogin: userLogin]))
+        Map ret = dispatcher.runSync('returnLeaseAsset', [leaseAgreementId: agreementId, assetSeqId: '00001', userLogin: userLogin])
+        ok(ret)
+        assert ret.agreementCompleted == false                                   // damages still unpaid
+        assert from('LeaseAgreement').where('leaseAgreementId', agreementId).queryOne().statusId == 'LEASEAGR_TERMINATED'
+
+        Map bal = balance(agreementId, userLogin)
+        BigDecimal part = new BigDecimal('100.00')
+        ok(dispatcher.runSync('receiveLeasePayment', [leaseAgreementId: agreementId, amount: part, userLogin: userLogin]))
+        assert from('LeaseAgreement').where('leaseAgreementId', agreementId).queryOne().statusId == 'LEASEAGR_TERMINATED'
+        ok(dispatcher.runSync('receiveLeasePayment', [leaseAgreementId: agreementId, amount: bal.unpaidBilledAmount.subtract(part),
+                userLogin: userLogin]))
+        GenericValue fresh = from('LeaseAgreement').where('leaseAgreementId', agreementId).queryOne()
+        assert fresh.statusId == 'LEASEAGR_COMPLETED'
+        assert from('FinanceContract').where('financeContractId', fresh.financeContractId).queryOne().statusId == 'FINCTR_COMPLETED'
+    }
+
     // Operating lease: damages are termination income; depreciation through the termination; maintenance plans end.
     void testOperatingTermination() {
         GenericValue userLogin = admin()

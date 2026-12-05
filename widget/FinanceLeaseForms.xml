@@ -943,7 +943,7 @@ under the License.
         <field name="amount" title="${uiLabelMap.FinanceAmount}" required-field="true"><text size="20"/></field>
         <field name="invoiceId" title="${uiLabelMap.FinanceInvoiceId}" tooltip="${uiLabelMap.FinanceLeasePaymentInvoiceTooltip}">
             <drop-down allow-empty="true">
-                <list-options list-name="leaseInvoices" key-name="invoiceId" description="#${installmentNumber} ${invoiceId}"/>
+                <list-options list-name="paymentInvoices" key-name="invoiceId" description="${description}"/>
             </drop-down>
         </field>
         <field name="effectiveDate" title="${uiLabelMap.FinanceLeaseReceiptDate}" tooltip="${uiLabelMap.FinanceLeaseDefaultToday}"><date-time type="date"/></field>
@@ -1285,7 +1285,7 @@ under the License.
     </form>
 
     <form name="ViewLeaseTerminationQuote" type="single" default-map-name="terminationQuote">
-        <field name="unbilledInstallmentCount" title="${uiLabelMap.FinanceLeaseBilledCount}"><display/></field>
+        <field name="unbilledInstallmentCount" title="${uiLabelMap.FinanceLeaseUnbilledCount}"><display/></field>
         <field name="unbilledLeaseAmount" title="${uiLabelMap.FinanceLeaseTerminationUnbilled}"><display type="currency" currency="${currencyUomId}"/></field>
         <field name="discountAmount" title="${uiLabelMap.FinanceLeaseTerminationDiscount}"><display type="currency" currency="${currencyUomId}"/></field>
         <field name="damagesAmount" title="${uiLabelMap.FinanceLeaseTerminationDamages}"><display type="currency" currency="${currencyUomId}"/></field>

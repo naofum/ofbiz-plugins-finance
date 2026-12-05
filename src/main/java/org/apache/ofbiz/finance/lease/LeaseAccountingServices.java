@@ -786,7 +786,8 @@ public final class LeaseAccountingServices {
             receipt.create();
 
             // STEP L15d: the original of a contract split completes once its billed installments are settled.
-            if (LeaseSplitServices.isSplit(agreement)) {
+            // The same for a terminated lease whose assets are back and whose last invoice this payment settles.
+            if (LeaseSplitServices.isSplit(agreement) || LeaseTerminationServices.isTerminated(agreement)) {
                 LeaseExpiryServices.tryComplete(dctx, findAgreement(delegator, leaseAgreementId), effectiveDate, userLogin, locale);
             }
 

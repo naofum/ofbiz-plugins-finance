@@ -2248,6 +2248,10 @@ under the License.
         <value xml:lang="en">Installments billed</value>
         <value xml:lang="ja">請求済み回数</value>
     </property>
+    <property key="FinanceLeaseUnbilledCount">
+        <value xml:lang="en">Unbilled installments</value>
+        <value xml:lang="ja">未請求の回数</value>
+    </property>
     <property key="FinanceLeaseBilledAmount">
         <value xml:lang="en">Billed (incl. tax)</value>
         <value xml:lang="ja">請求額（税込）</value>

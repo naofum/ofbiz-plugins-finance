@@ -236,6 +236,26 @@ context.leaseCharges = from('LeaseCharge').where('leaseAgreementId', leaseAgreem
 }
 context.cancellableCharges = context.leaseCharges.findAll { it.canCancel }
 
+// Invoices that can be chosen in the payment form: open installment, termination damages, ad-hoc charge and
+// re-lease invoices (receiveLeasePayment applies to all of them).
+List paymentInvoices = []
+Closure financeLabel = { String key -> org.apache.ofbiz.base.util.UtilProperties.getMessage('FinanceUiLabels', key, locale) }
+Closure addOpenInvoice = { String invoiceId, String label ->
+    GenericValue invoice = invoiceId ? from('Invoice').where('invoiceId', invoiceId).queryOne() : null
+    if (invoice != null && !(invoice.statusId in ['INVOICE_PAID', 'INVOICE_CANCELLED', 'INVOICE_WRITEOFF'])
+            && InvoiceWorker.getInvoiceNotApplied(invoice).signum() > 0) {
+        paymentInvoices << [invoiceId: invoiceId, description: label + ' ' + invoiceId + ' (' +
+                InvoiceWorker.getInvoiceNotApplied(invoice).setScale(0, java.math.RoundingMode.HALF_UP).toPlainString() + ')']
+    }
+}
+context.leaseInvoices.each { addOpenInvoice(it.invoiceId, '#' + it.installmentNumber) }
+context.reLeases.each { addOpenInvoice(it.invoiceId, financeLabel('FinanceLeaseReLease') + ' #' + it.reLeaseSeqId) }
+if (context.leaseTermination) {
+    addOpenInvoice(context.leaseTermination.invoiceId, financeLabel('FinanceLeaseTerminationDamages'))
+}
+context.leaseCharges.each { addOpenInvoice(it.invoiceId, financeLabel('FinanceLeaseCharges') + ' ' + (it.description ?: '')) }
+context.paymentInvoices = paymentInvoices
+
 // STEP L19d: return settlement (excess mileage, open-end residual).
 context.returnSettlements = from('LeaseVehicleReturnSettlement').where('leaseAgreementId', leaseAgreement.leaseAgreementId)
         .orderBy('assetSeqId').queryList()

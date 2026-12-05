@@ -584,7 +584,7 @@ under the License.
                                                     <include-form name="IssueLeaseExpiryNotice" location="component://finance/widget/FinanceLeaseForms.xml"/>
                                                 </widgets>
                                                 <fail-widgets>
-                                                    <label text="${uiLabelMap.FinanceLeaseExpiryNoticeDate}: ${expiryNotice.noticeDate}"/>
+                                                    <label text="${uiLabelMap.FinanceLeaseExpiryNoticeDate}: ${groovy: org.apache.ofbiz.base.util.UtilDateTime.toDateString(expiryNotice.noticeDate, 'yyyy/MM/dd')}"/>
                                                 </fail-widgets>
                                             </section>
                                             <section>
@@ -600,7 +600,10 @@ under the License.
                                                 </widgets>
                                             </section>
                                             <section>
-                                                <condition><if-compare field="isActive" operator="equals" value="true" type="Boolean"/></condition>
+                                                <condition><or>
+                                                    <if-compare field="isActive" operator="equals" value="true" type="Boolean"/>
+                                                    <if-compare field="isTerminated" operator="equals" value="true" type="Boolean"/>
+                                                </or></condition>
                                                 <widgets>
                                                     <include-form name="CompleteLeaseAgreement" location="component://finance/widget/FinanceLeaseForms.xml"/>
                                                 </widgets>

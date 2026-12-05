@@ -49,6 +49,21 @@ under the License.
     <FinancialProductDelinquency productId="DEMO_LEASEPROD1" delinquencyLevelEnumId="DELINQ_D3" minDaysPastDue="61" maxDaysPastDue="90" dunningLevelEnumId="DUN_L3" writeoffFlag="N" legalActionFlag="N"/>
     <FinancialProductDelinquency productId="DEMO_LEASEPROD1" delinquencyLevelEnumId="DELINQ_D4" minDaysPastDue="91" dunningLevelEnumId="DUN_L4" writeoffFlag="Y" legalActionFlag="Y"/>
 
+    <!-- Ownership-transfer finance lease (the lessee acquires the asset at the end; transfer price = residual) -->
+    <Product productId="DEMO_LEASEPROD_TRANS" productTypeId="SERVICE"
+            internalName="Demo Equipment Lease (ownership transfer)" productName="機械設備ファイナンスリース（所有権移転・デモ）"/>
+    <FinancialProduct productId="DEMO_LEASEPROD_TRANS" financialProductTypeId="LEASE_FIN_TRANSFER"
+            currencyUomId="JPY" minPrincipalAmount="100000" maxPrincipalAmount="50000000"
+            minTermMonths="12" maxTermMonths="84" lateFeeAnnualRate="0.146000"/>
+    <FinancialProductLease productId="DEMO_LEASEPROD_TRANS" leaseClassEnumId="LEASE_CLS_FIN_TRANS"
+            defaultMonthlyRateFactor="0.018000" defaultCalcInterestRate="0.030000"
+            paymentTimingEnumId="LEASE_PAY_ADVANCE"
+            residualValueRate="0.050000" revenueMethodEnumId="LEASE_REV_AT_START" taxable="Y"/>
+    <FinancialProductLeaseAssetType productId="DEMO_LEASEPROD_TRANS" fixedAssetTypeId="EQUIPMENT"/>
+    <FinancialProductDelinquency productId="DEMO_LEASEPROD_TRANS" delinquencyLevelEnumId="DELINQ_D1" minDaysPastDue="1" maxDaysPastDue="30" dunningLevelEnumId="DUN_L1" writeoffFlag="N" legalActionFlag="N"/>
+    <FinancialProductDelinquency productId="DEMO_LEASEPROD_TRANS" delinquencyLevelEnumId="DELINQ_D2" minDaysPastDue="31" maxDaysPastDue="60" dunningLevelEnumId="DUN_L2" writeoffFlag="N" legalActionFlag="N"/>
+    <FinancialProductDelinquency productId="DEMO_LEASEPROD_TRANS" delinquencyLevelEnumId="DELINQ_D3" minDaysPastDue="61" maxDaysPastDue="90" dunningLevelEnumId="DUN_L3" writeoffFlag="N" legalActionFlag="N"/>
+    <FinancialProductDelinquency productId="DEMO_LEASEPROD_TRANS" delinquencyLevelEnumId="DELINQ_D4" minDaysPastDue="91" dunningLevelEnumId="DUN_L4" writeoffFlag="Y" legalActionFlag="Y"/>
     <!-- A received lease application with two requested assets -->
     <LeaseApplication leaseApplicationId="DEMO_LEASEAPP1" productId="DEMO_LEASEPROD1"
             applicantPartyId="DEMO_LESSEE1" statusId="LEASEAPP_RECEIVED" currencyUomId="JPY"
@@ -146,6 +161,7 @@ under the License.
     <TaxAuthorityGlAccount taxAuthGeoId="JPN" taxAuthPartyId="DEMO_TAXAUTH_JP" organizationPartyId="Company" glAccountId="224500"/>
     <ProductCategory productCategoryId="DEMO_LEASE_TAX_STD" productCategoryTypeId="TAX_CATEGORY" categoryName="リース料（標準税率・デモ）"/>
     <ProductCategoryMember productCategoryId="DEMO_LEASE_TAX_STD" productId="DEMO_LEASEPROD1" fromDate="2001-01-01 00:00:00.0"/>
+    <ProductCategoryMember productCategoryId="DEMO_LEASE_TAX_STD" productId="DEMO_LEASEPROD_TRANS" fromDate="2001-01-01 00:00:00.0"/>
     <TaxAuthorityRateProduct taxAuthorityRateSeqId="DEMO_LS_TAX10" taxAuthGeoId="JPN" taxAuthPartyId="DEMO_TAXAUTH_JP"
             taxAuthorityRateTypeId="SALES_TAX" productCategoryId="DEMO_LEASE_TAX_STD" taxPercentage="10"
             fromDate="2019-10-01 00:00:00.0" description="消費税 標準税率 10%（デモ）"/>
