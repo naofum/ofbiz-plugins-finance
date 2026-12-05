@@ -112,6 +112,12 @@ Map createLeaseQuote() {
     if (factor != null && calcRate != null) {
         return error(label('FinanceLeaseQuoteMethodAmbiguous'))
     }
+    // STEP L19e: the terms of the master (fleet) agreement come before the product defaults.
+    GenericValue master = org.apache.ofbiz.finance.lease.LeaseMasterServices.findMaster(delegator,
+            application.leaseMasterAgreementId as String)
+    if (factor == null && calcRate == null && master?.calcInterestRate != null) {
+        calcRate = master.getBigDecimal('calcInterestRate')
+    }
     if (factor == null && calcRate == null) {
         factor = terms.getBigDecimal('defaultMonthlyRateFactor')
         if (factor == null) {
@@ -137,13 +143,15 @@ Map createLeaseQuote() {
     // Consumption tax rate at the expected lease start (STEP L5); fixed again at the actual start (acceptance).
     Timestamp expectedStart = UtilDateTime.getDayStart((Timestamp) (param('leaseStartDate') ?: UtilDateTime.nowTimestamp()))
     // STEP L19d: closed-end / open-end and the mileage limit (product defaults, changeable per quote).
-    String residualSettlement = param('residualSettlementEnumId') ?: terms.residualSettlementEnumId ?: 'LSRS_CLOSED'
+    String residualSettlement = param('residualSettlementEnumId') ?: master?.residualSettlementEnumId ?: terms.residualSettlementEnumId ?: 'LSRS_CLOSED'
     GenericValue settleEnum = from('Enumeration').where('enumId', residualSettlement).cache().queryOne()
     if (settleEnum == null || settleEnum.enumTypeId != 'LEASE_RESID_SETTLE') {
         return error(label('FinanceLeaseEnumInvalid', [field: 'residualSettlementEnumId', value: residualSettlement]))
     }
-    BigDecimal mileageLimit = (param('mileageLimitPerMonth') as BigDecimal) ?: terms.getBigDecimal('mileageLimitPerMonth')
-    BigDecimal excessRate = (param('excessMileageRate') as BigDecimal) ?: terms.getBigDecimal('excessMileageRate')
+    BigDecimal mileageLimit = (param('mileageLimitPerMonth') as BigDecimal) ?: master?.getBigDecimal('mileageLimitPerMonth')
+            ?: terms.getBigDecimal('mileageLimitPerMonth')
+    BigDecimal excessRate = (param('excessMileageRate') as BigDecimal) ?: master?.getBigDecimal('excessMileageRate')
+            ?: terms.getBigDecimal('excessMileageRate')
     if ((mileageLimit != null && mileageLimit.signum() < 0) || (excessRate != null && excessRate.signum() < 0)) {
         return error(label('FinanceLeaseEnumInvalid', [field: 'mileageLimitPerMonth / excessMileageRate', value: "${mileageLimit} / ${excessRate}"]))
     }
@@ -427,10 +435,23 @@ Map createLeaseAgreement() {
     GenericValue terms = LeaseProductHelper.findLeaseProduct(delegator, application.productId)
     Timestamp agreementDate = (Timestamp) (param('agreementDate') ?: UtilDateTime.nowTimestamp())
     List<String> suppliers = assets*.supplierPartyId.unique()
+    // STEP L19e: the master (fleet) agreement must still accept individual leases.
+    GenericValue master = org.apache.ofbiz.finance.lease.LeaseMasterServices.findMaster(delegator,
+            application.leaseMasterAgreementId as String)
+    if (application.leaseMasterAgreementId) {
+        String invalid = org.apache.ofbiz.finance.lease.LeaseMasterServices.checkMasterFor(master,
+                application.applicantPartyId as String, quote.currencyUomId as String)
+        if (invalid) {
+            return error(label(invalid, [leaseMasterAgreementId: application.leaseMasterAgreementId]))
+        }
+    }
 
     String financeContractId = FinanceContractHelper.createContract(delegator, FinanceContractHelper.TYPE_LEASE,
             application.applicantPartyId, organizationPartyId, application.productId, quote.currencyUomId, acquisitionCost,
             agreementDate, FinanceContractHelper.STATUS_CONTRACTED)
+    if (master != null) {
+        org.apache.ofbiz.finance.lease.LeaseMasterServices.link(delegator, master, financeContractId)
+    }
     String leaseAgreementId = delegator.getNextSeqId('LeaseAgreement')
     GenericValue agreement = makeValue('LeaseAgreement', [
             leaseAgreementId   : leaseAgreementId,

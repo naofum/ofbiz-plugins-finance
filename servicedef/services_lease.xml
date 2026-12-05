@@ -969,4 +969,54 @@ under the License.
         <attribute name="refundAmount" type="BigDecimal" mode="OUT" optional="true"/>
         <attribute name="agreementCompleted" type="Boolean" mode="OUT" optional="true"/>
     </service>
+
+    <!-- STEP L19e: master (fleet) agreements (SPEC_LEASE.md 21.10) -->
+    <service name="createLeaseMasterAgreement" engine="java"
+            location="org.apache.ofbiz.finance.lease.LeaseMasterServices" invoke="createLeaseMasterAgreement" auth="true">
+        <description>Create a master (fleet) agreement of a lessee (LSMA_ACTIVE) with its common ledger row (LEASE_MASTER,
+            principal 0, FINCTR_ACTIVE) and the default terms of the individual quotes</description>
+        <permission-service service-name="financeGenericPermission" main-action="CREATE"/>
+        <attribute name="lesseePartyId" type="String" mode="IN" optional="false"/>
+        <attribute name="productId" type="String" mode="IN" optional="false"/>
+        <attribute name="organizationPartyId" type="String" mode="IN" optional="true"><description>defaults to Company</description></attribute>
+        <attribute name="currencyUomId" type="String" mode="IN" optional="true"><description>defaults to the product</description></attribute>
+        <attribute name="agreementDate" type="Timestamp" mode="IN" optional="true"/>
+        <attribute name="description" type="String" mode="IN" optional="true"/>
+        <attribute name="calcInterestRate" type="BigDecimal" mode="IN" optional="true"/>
+        <attribute name="residualSettlementEnumId" type="String" mode="IN" optional="true"/>
+        <attribute name="mileageLimitPerMonth" type="BigDecimal" mode="IN" optional="true"/>
+        <attribute name="excessMileageRate" type="BigDecimal" mode="IN" optional="true"/>
+        <attribute name="leaseMasterAgreementId" type="String" mode="OUT" optional="true"/>
+        <attribute name="financeContractId" type="String" mode="OUT" optional="true"/>
+    </service>
+    <service name="closeLeaseMasterAgreement" engine="java"
+            location="org.apache.ofbiz.finance.lease.LeaseMasterServices" invoke="closeLeaseMasterAgreement" auth="true">
+        <description>Close a master agreement (LSMA_CLOSED, common ledger FINCTR_COMPLETED): no new individual leases; the
+            existing ones continue</description>
+        <permission-service service-name="financeGenericPermission" main-action="UPDATE"/>
+        <attribute name="leaseMasterAgreementId" type="String" mode="IN" optional="false"/>
+    </service>
+    <service name="attachLeaseToMaster" engine="java"
+            location="org.apache.ofbiz.finance.lease.LeaseMasterServices" invoke="attachLeaseToMaster" auth="true">
+        <description>Attach an existing lease agreement (same lessee and currency, not cancelled / completed) to an active
+            master agreement (parent of its common ledger row)</description>
+        <permission-service service-name="financeGenericPermission" main-action="UPDATE"/>
+        <attribute name="leaseMasterAgreementId" type="String" mode="IN" optional="false"/>
+        <attribute name="leaseAgreementId" type="String" mode="IN" optional="false"/>
+    </service>
+    <service name="getLeaseMasterAgreementSummary" engine="java"
+            location="org.apache.ofbiz.finance.lease.LeaseMasterServices" invoke="getLeaseMasterAgreementSummary" auth="true">
+        <description>The individual leases of a master agreement (vehicle, registration, next inspection expiry, collection
+            status) and the totals</description>
+        <permission-service service-name="financeGenericPermission" main-action="VIEW"/>
+        <attribute name="leaseMasterAgreementId" type="String" mode="IN" optional="false"/>
+        <attribute name="agreements" type="List" mode="OUT" optional="true"/>
+        <attribute name="agreementCount" type="Long" mode="OUT" optional="true"/>
+        <attribute name="openAgreementCount" type="Long" mode="OUT" optional="true"/>
+        <attribute name="openAcquisitionCost" type="BigDecimal" mode="OUT" optional="true"/>
+        <attribute name="monthlyLeaseAmount" type="BigDecimal" mode="OUT" optional="true"/>
+        <attribute name="billedAmount" type="BigDecimal" mode="OUT" optional="true"/>
+        <attribute name="unpaidBilledAmount" type="BigDecimal" mode="OUT" optional="true"/>
+        <attribute name="outstandingPrincipal" type="BigDecimal" mode="OUT" optional="true"/>
+    </service>
 </services>

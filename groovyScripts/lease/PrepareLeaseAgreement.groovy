@@ -242,3 +242,10 @@ context.returnSettlements = from('LeaseVehicleReturnSettlement').where('leaseAgr
 Set settledSeqs = context.returnSettlements.collect { it.assetSeqId } as Set
 context.unsettledReturns = context.canCharge && org.apache.ofbiz.finance.lease.LeaseVehicleServices.needsReturnSettlement(leaseAgreement)
         ? context.assetLines.findAll { (it.assetStatusId in ['LSAST_RETURNED', 'LSAST_DISPOSED']) && !settledSeqs.contains(it.assetSeqId) } : []
+
+// STEP L19e: master (fleet) agreement of this lease (parent of its common ledger row).
+GenericValue ownContract = from('FinanceContract').where('financeContractId', leaseAgreement.financeContractId).queryOne()
+if (ownContract?.parentFinanceContractId) {
+    GenericValue masterAgreement = from('LeaseMasterAgreement').where('financeContractId', ownContract.parentFinanceContractId).queryFirst()
+    context.leaseMasterAgreementId = masterAgreement?.leaseMasterAgreementId
+}

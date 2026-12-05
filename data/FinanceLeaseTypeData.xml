@@ -380,4 +380,13 @@ under the License.
     <!-- Payment method of an amount owed to the lessee that is offset against its unpaid lease invoices
          (no cash; the organization maps it to the residual settlement account, PaymentMethodTypeGlAccount). -->
     <PaymentMethodType paymentMethodTypeId="LEASE_OFFSET" description="Lease offset (相殺)"/>
+    <!-- STEP L19e: master (fleet) agreements (SPEC_LEASE.md 21.10). No contract adapter: the common
+         batches (delinquency, cash flows) skip the master row; the individual leases are processed. -->
+    <FinanceContractType contractTypeId="LEASE_MASTER" description="Lease master agreement (fleet)"/>
+    <EnumerationType description="Lease master agreement type" enumTypeId="LEASE_MASTER_TYPE" hasTable="N"/>
+    <Enumeration description="Fleet (フリート)" enumCode="FLEET" enumId="LSMA_FLEET" sequenceId="01" enumTypeId="LEASE_MASTER_TYPE"/>
+    <StatusType description="Lease master agreement" hasTable="N" statusTypeId="LEASE_MASTER_STATUS"/>
+    <StatusItem description="Active" sequenceId="01" statusCode="ACTIVE" statusId="LSMA_ACTIVE" statusTypeId="LEASE_MASTER_STATUS"/>
+    <StatusItem description="Closed (no new individual leases)" sequenceId="02" statusCode="CLOSED" statusId="LSMA_CLOSED" statusTypeId="LEASE_MASTER_STATUS"/>
+    <StatusValidChange statusId="LSMA_ACTIVE" statusIdTo="LSMA_CLOSED" transitionName="Close"/>
 </entity-engine-xml>

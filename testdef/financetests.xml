@@ -146,6 +146,9 @@ under the License.
     <test-case case-name="lease-charge-tests">
         <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseChargeTests"/>
     </test-case>
+    <test-case case-name="lease-fleet-tests">
+        <junit-test-suite class-name="org.apache.ofbiz.finance.test.LeaseFleetTests"/>
+    </test-case>
 
     <!-- FS-01 lease transition coverage: one container for the mapped test classes. -->
     <test-group case-name="lease-fs01-tests">

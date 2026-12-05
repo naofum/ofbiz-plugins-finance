@@ -174,6 +174,7 @@ under the License.
             <display-entity entity-name="PartyNameView" key-field-name="partyId"
                     description="${firstName} ${middleName} ${lastName} ${groupName}"/>
         </field>
+        <field name="leaseMasterAgreementId" title="${uiLabelMap.FinanceLeaseMasterAgreement}" tooltip="${uiLabelMap.FinanceLeaseMasterAgreementTooltip}"><text size="20"/></field>
         <field name="currencyUomId" title="${uiLabelMap.FinanceCurrencyUomId}" tooltip="${uiLabelMap.FinanceCurrencyDefaultsToProduct}">
             <drop-down allow-empty="true">
                 <entity-options key-field-name="uomId" description="${abbreviation} - ${description}" entity-name="Uom">
@@ -510,6 +511,11 @@ under the License.
     <form name="ViewLeaseAgreementHeader" type="single" default-map-name="leaseAgreement">
         <field name="leaseAgreementId" title="${uiLabelMap.FinanceLeaseAgreementId}"><display/></field>
         <field name="financeContractId" title="${uiLabelMap.FinanceContractId}"><display/></field>
+        <field name="leaseMasterAgreementId" title="${uiLabelMap.FinanceLeaseMasterAgreement}" use-when="${bsh:context.get(&quot;leaseMasterAgreementId&quot;)!=null}" widget-style="buttontext">
+            <hyperlink description="${leaseMasterAgreementId}" target="ManageLeaseMasterAgreement" also-hidden="false">
+                <parameter param-name="leaseMasterAgreementId" from-field="leaseMasterAgreementId"/>
+            </hyperlink>
+        </field>
         <field name="statusId" title="${uiLabelMap.FinanceStatus}"><display-entity entity-name="StatusItem"/></field>
         <field name="lesseePartyId" title="${uiLabelMap.FinanceLesseePartyId}">
             <display-entity entity-name="PartyNameView" key-field-name="partyId"
@@ -603,6 +609,103 @@ under the License.
         <field name="chargePendingFlag" title="${uiLabelMap.FinanceLeaseChargeHold}"><display/></field>
     </grid>
 
+    <!-- ============================================================= -->
+    <!-- STEP L19e: master (fleet) agreements                          -->
+    <!-- ============================================================= -->
+    <form name="CreateLeaseMasterAgreement" type="single" target="createLeaseMasterAgreement">
+        <field name="lesseePartyId" title="${uiLabelMap.FinanceLesseePartyId}" required-field="true"><lookup target-form-name="LookupPartyName"/></field>
+        <field name="productId" title="${uiLabelMap.FinanceProductId}">
+            <drop-down allow-empty="false">
+                <entity-options entity-name="FinancialProductAndType" key-field-name="productId" description="${productName} [${productId}]">
+                    <entity-constraint name="parentTypeId" value="LEASE"/>
+                    <entity-order-by field-name="productId"/>
+                </entity-options>
+            </drop-down>
+        </field>
+        <field name="description" title="${uiLabelMap.CommonDescription}"><text size="60"/></field>
+        <field name="calcInterestRate" title="${uiLabelMap.FinanceLeaseCalcInterestRate}"><text size="12"/></field>
+        <field name="residualSettlementEnumId" title="${uiLabelMap.FinanceLeaseResidualSettlement}">
+            <drop-down allow-empty="true">
+                <entity-options entity-name="Enumeration" key-field-name="enumId" description="${description}">
+                    <entity-constraint name="enumTypeId" value="LEASE_RESID_SETTLE"/>
+                    <entity-order-by field-name="sequenceId"/>
+                </entity-options>
+            </drop-down>
+        </field>
+        <field name="mileageLimitPerMonth" title="${uiLabelMap.FinanceLeaseMileageLimit}"><text size="10"/></field>
+        <field name="excessMileageRate" title="${uiLabelMap.FinanceLeaseExcessMileageRate}"><text size="10"/></field>
+        <field name="submitButton" title="${uiLabelMap.CommonCreate}"><submit button-type="button"/></field>
+    </form>
+
+    <grid name="ListLeaseMasterAgreements" list-name="masterAgreements" paginate="false"
+            odd-row-style="alternate-row" header-row-style="header-row-2" default-table-style="basic-table hover-bar">
+        <field name="leaseMasterAgreementId" title="${uiLabelMap.FinanceLeaseMasterAgreement}" widget-style="buttontext">
+            <hyperlink description="${leaseMasterAgreementId}" target="ManageLeaseMasterAgreement" also-hidden="false">
+                <parameter param-name="leaseMasterAgreementId"/>
+            </hyperlink>
+        </field>
+        <field name="lesseePartyId" title="${uiLabelMap.FinanceLesseePartyId}">
+            <display-entity entity-name="PartyNameView" key-field-name="partyId" description="${groupName}${lastName} [${partyId}]"/>
+        </field>
+        <field name="productId" title="${uiLabelMap.FinanceProductId}"><display/></field>
+        <field name="description" title="${uiLabelMap.CommonDescription}"><display/></field>
+        <field name="agreementDate" title="${uiLabelMap.FinanceLeaseAgreementDate}"><display type="date"/></field>
+        <field name="statusId" title="${uiLabelMap.FinanceStatus}"><display-entity entity-name="StatusItem" key-field-name="statusId"/></field>
+    </grid>
+
+    <form name="ViewLeaseMasterAgreement" type="single" default-map-name="leaseMasterAgreement">
+        <field name="leaseMasterAgreementId" title="${uiLabelMap.FinanceLeaseMasterAgreement}"><display/></field>
+        <field name="financeContractId" title="${uiLabelMap.FinanceContractId}"><display/></field>
+        <field name="statusId" title="${uiLabelMap.FinanceStatus}"><display-entity entity-name="StatusItem" key-field-name="statusId"/></field>
+        <field name="lesseePartyId" title="${uiLabelMap.FinanceLesseePartyId}">
+            <display-entity entity-name="PartyNameView" key-field-name="partyId" description="${groupName}${lastName} [${partyId}]"/>
+        </field>
+        <field name="productId" title="${uiLabelMap.FinanceProductId}"><display/></field>
+        <field name="description" title="${uiLabelMap.CommonDescription}"><display/></field>
+        <field name="calcInterestRate" title="${uiLabelMap.FinanceLeaseCalcInterestRate}"><display/></field>
+        <field name="residualSettlementEnumId" title="${uiLabelMap.FinanceLeaseResidualSettlement}"><display-entity entity-name="Enumeration" key-field-name="enumId"/></field>
+        <field name="mileageLimitPerMonth" title="${uiLabelMap.FinanceLeaseMileageLimit}"><display/></field>
+        <field name="excessMileageRate" title="${uiLabelMap.FinanceLeaseExcessMileageRate}"><display/></field>
+    </form>
+
+    <form name="ViewLeaseMasterTotals" type="single" default-map-name="masterSummary">
+        <field name="agreementCount" title="${uiLabelMap.FinanceLeaseMasterAgreementCount}"><display/></field>
+        <field name="openAgreementCount" title="${uiLabelMap.FinanceLeaseMasterOpenCount}"><display/></field>
+        <field name="openAcquisitionCost" title="${uiLabelMap.FinanceLeaseAcquisitionCost}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="monthlyLeaseAmount" title="${uiLabelMap.FinanceLeaseMonthlyAmount}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="billedAmount" title="${uiLabelMap.FinanceLeaseBilledAmount}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="unpaidBilledAmount" title="${uiLabelMap.FinanceLeaseUnpaidBilled}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="outstandingPrincipal" title="${uiLabelMap.FinanceLeaseOutstandingPrincipal}"><display type="currency" currency="${currencyUomId}"/></field>
+    </form>
+
+    <grid name="ListLeaseMasterChildren" list-name="masterChildren" paginate="false"
+            odd-row-style="alternate-row" header-row-style="header-row-2" default-table-style="basic-table hover-bar">
+        <field name="leaseAgreementId" title="${uiLabelMap.FinanceLeaseAgreementId}" widget-style="buttontext">
+            <hyperlink description="${leaseAgreementId}" target="ManageLeaseAgreement" also-hidden="false">
+                <parameter param-name="leaseAgreementId"/>
+            </hyperlink>
+        </field>
+        <field name="statusId" title="${uiLabelMap.FinanceStatus}"><display-entity entity-name="StatusItem" key-field-name="statusId"/></field>
+        <field name="assetNames" title="${uiLabelMap.FinanceLeaseAssetName}"><display/></field>
+        <field name="registrationNumbers" title="${uiLabelMap.FinanceLeaseVehicleRegNumber}"><display/></field>
+        <field name="inspectionThruDate" title="${uiLabelMap.FinanceLeaseVehicleCertThru}"><display type="date"/></field>
+        <field name="monthlyLeaseAmount" title="${uiLabelMap.FinanceLeaseMonthlyAmount}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="leaseEndDate" title="${uiLabelMap.FinanceLeaseEndDate}"><display type="date"/></field>
+        <field name="billedAmount" title="${uiLabelMap.FinanceLeaseBilledAmount}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="unpaidBilledAmount" title="${uiLabelMap.FinanceLeaseUnpaidBilled}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="outstandingPrincipal" title="${uiLabelMap.FinanceLeaseOutstandingPrincipal}"><display type="currency" currency="${currencyUomId}"/></field>
+    </grid>
+
+    <form name="AttachLeaseToMaster" type="single" target="attachLeaseToMaster">
+        <field name="leaseMasterAgreementId"><hidden value="${leaseMasterAgreement.leaseMasterAgreementId}"/></field>
+        <field name="leaseAgreementId" title="${uiLabelMap.FinanceLeaseAgreementId}" required-field="true"><text size="20"/></field>
+        <field name="submitButton" title="${uiLabelMap.FinanceLeaseMasterAttach}"><submit button-type="button"/></field>
+    </form>
+
+    <form name="CloseLeaseMasterAgreement" type="single" target="closeLeaseMasterAgreement">
+        <field name="leaseMasterAgreementId"><hidden value="${leaseMasterAgreement.leaseMasterAgreementId}"/></field>
+        <field name="submitButton" title="${uiLabelMap.FinanceLeaseMasterClose}"><submit button-type="button"/></field>
+    </form>
     <!-- STEP L19d: settlement of a returned vehicle -->
     <form name="SettleLeaseVehicleReturn" type="single" target="settleLeaseVehicleReturn">
         <field name="leaseAgreementId"><hidden value="${leaseAgreement.leaseAgreementId}"/></field>

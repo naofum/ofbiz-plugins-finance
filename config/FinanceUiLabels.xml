@@ -3021,4 +3021,64 @@ under the License.
         <value xml:lang="en">The odometer at the start and at the return of asset ${assetSeqId} is required (mileage limit)</value>
         <value xml:lang="ja">走行距離の上限があるため、物件 ${assetSeqId} の開始時と返却時の走行距離が必要です</value>
     </property>
+    <property key="FinanceLeaseMasterAgreements">
+        <value xml:lang="en">Master (fleet) agreements</value>
+        <value xml:lang="ja">基本契約（フリート）</value>
+    </property>
+    <property key="FinanceLeaseMasterAgreement">
+        <value xml:lang="en">Master agreement</value>
+        <value xml:lang="ja">基本契約</value>
+    </property>
+    <property key="FinanceLeaseMasterAgreementTooltip">
+        <value xml:lang="en">Master (fleet) agreement of the same lessee; its terms are the defaults of the quote</value>
+        <value xml:lang="ja">同じ借手の基本契約（フリート）。その条件が見積の既定になります</value>
+    </property>
+    <property key="FinanceLeaseMasterCreate">
+        <value xml:lang="en">New master agreement</value>
+        <value xml:lang="ja">基本契約の作成</value>
+    </property>
+    <property key="FinanceLeaseMasterTotals">
+        <value xml:lang="en">Totals</value>
+        <value xml:lang="ja">合計</value>
+    </property>
+    <property key="FinanceLeaseMasterChildren">
+        <value xml:lang="en">Individual leases</value>
+        <value xml:lang="ja">個別契約</value>
+    </property>
+    <property key="FinanceLeaseMasterAttach">
+        <value xml:lang="en">Attach a lease</value>
+        <value xml:lang="ja">個別契約をつなぐ</value>
+    </property>
+    <property key="FinanceLeaseMasterClose">
+        <value xml:lang="en">Close the master agreement</value>
+        <value xml:lang="ja">基本契約を終了する</value>
+    </property>
+    <property key="FinanceLeaseMasterAgreementCount">
+        <value xml:lang="en">Leases</value>
+        <value xml:lang="ja">個別契約の数</value>
+    </property>
+    <property key="FinanceLeaseMasterOpenCount">
+        <value xml:lang="en">Open leases</value>
+        <value xml:lang="ja">継続中の個別契約</value>
+    </property>
+    <property key="FinanceLeaseMasterNotFound">
+        <value xml:lang="en">Master agreement not found: ${leaseMasterAgreementId}</value>
+        <value xml:lang="ja">基本契約が見つかりません: ${leaseMasterAgreementId}</value>
+    </property>
+    <property key="FinanceLeaseMasterClosed">
+        <value xml:lang="en">Master agreement ${leaseMasterAgreementId} is closed (no new individual leases)</value>
+        <value xml:lang="ja">基本契約 ${leaseMasterAgreementId} は終了しています（新しい個別契約は作れません）</value>
+    </property>
+    <property key="FinanceLeaseMasterMismatch">
+        <value xml:lang="en">Master agreement ${leaseMasterAgreementId} belongs to another lessee or currency</value>
+        <value xml:lang="ja">基本契約 ${leaseMasterAgreementId} は別の借手または通貨の契約です</value>
+    </property>
+    <property key="FinanceLeaseMasterAgreementClosed">
+        <value xml:lang="en">A cancelled or completed lease cannot be attached: ${leaseAgreementId}</value>
+        <value xml:lang="ja">取消・完了したリース契約はつなげません: ${leaseAgreementId}</value>
+    </property>
+    <property key="FinanceLeaseMasterProductInvalid">
+        <value xml:lang="en">Not a lease product: ${productId}</value>
+        <value xml:lang="ja">リース商品ではありません: ${productId}</value>
+    </property>
 </resource>

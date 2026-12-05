@@ -789,7 +789,43 @@ under the License.
             <redirect-parameter name="leaseAgreementId"/>
         </response>
     </request-map>
-    <!-- STEP L19d: settlement of a returned vehicle -->
+    <!-- STEP L19e: master (fleet) agreements -->
+    <request-map uri="FindLeaseMasterAgreement">
+        <security https="true" auth="true"/>
+        <response name="success" type="view" value="FindLeaseMasterAgreement"/>
+    </request-map>
+    <request-map uri="ManageLeaseMasterAgreement">
+        <security https="true" auth="true"/>
+        <response name="success" type="view" value="ManageLeaseMasterAgreement"/>
+    </request-map>
+    <request-map uri="createLeaseMasterAgreement">
+        <security https="true" auth="true"/>
+        <event type="service" invoke="createLeaseMasterAgreement"/>
+        <response name="success" type="request-redirect" value="ManageLeaseMasterAgreement">
+            <redirect-parameter name="leaseMasterAgreementId"/>
+        </response>
+        <response name="error" type="request-redirect" value="FindLeaseMasterAgreement"/>
+    </request-map>
+    <request-map uri="closeLeaseMasterAgreement">
+        <security https="true" auth="true"/>
+        <event type="service" invoke="closeLeaseMasterAgreement"/>
+        <response name="success" type="request-redirect" value="ManageLeaseMasterAgreement">
+            <redirect-parameter name="leaseMasterAgreementId"/>
+        </response>
+        <response name="error" type="request-redirect" value="ManageLeaseMasterAgreement">
+            <redirect-parameter name="leaseMasterAgreementId"/>
+        </response>
+    </request-map>
+    <request-map uri="attachLeaseToMaster">
+        <security https="true" auth="true"/>
+        <event type="service" invoke="attachLeaseToMaster"/>
+        <response name="success" type="request-redirect" value="ManageLeaseMasterAgreement">
+            <redirect-parameter name="leaseMasterAgreementId"/>
+        </response>
+        <response name="error" type="request-redirect" value="ManageLeaseMasterAgreement">
+            <redirect-parameter name="leaseMasterAgreementId"/>
+        </response>
+    </request-map>    <!-- STEP L19d: settlement of a returned vehicle -->
     <request-map uri="settleLeaseVehicleReturn">
         <security https="true" auth="true"/>
         <event type="service" invoke="settleLeaseVehicleReturn"/>
@@ -1221,6 +1257,8 @@ under the License.
     <view-map name="ViewLeaseQuote" type="screen" page="component://finance/widget/FinanceLeaseScreens.xml#ViewLeaseQuote"/>
     <view-map name="FindLeaseAgreement" type="screen" page="component://finance/widget/FinanceLeaseScreens.xml#FindLeaseAgreement"/>
     <view-map name="ManageLeaseAgreement" type="screen" page="component://finance/widget/FinanceLeaseScreens.xml#ManageLeaseAgreement"/>
+    <view-map name="FindLeaseMasterAgreement" type="screen" page="component://finance/widget/FinanceLeaseScreens.xml#FindLeaseMasterAgreement"/>
+    <view-map name="ManageLeaseMasterAgreement" type="screen" page="component://finance/widget/FinanceLeaseScreens.xml#ManageLeaseMasterAgreement"/>
     <view-map name="FindLeaseExpiry" type="screen" page="component://finance/widget/FinanceLeaseScreens.xml#FindLeaseExpiry"/>
     <view-map name="FindLeasePublicCharge" type="screen" page="component://finance/widget/FinanceLeaseScreens.xml#FindLeasePublicCharge"/>
     <view-map name="LeaseCollectionStatus" type="screen" page="component://finance/widget/FinanceLeaseScreens.xml#LeaseCollectionStatus"/>

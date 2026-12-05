@@ -269,6 +269,74 @@ under the License.
         </section>
     </screen>
 
+    <!-- STEP L19e: master (fleet) agreements -->
+    <screen name="FindLeaseMasterAgreement">
+        <section>
+            <actions>
+                <set field="titleProperty" value="FinanceLeaseMasterAgreements"/>
+                <set field="headerItem" value="LeaseMasterAgreements"/>
+                <entity-condition entity-name="LeaseMasterAgreement" list="masterAgreements">
+                    <order-by field-name="-leaseMasterAgreementId"/>
+                </entity-condition>
+            </actions>
+            <widgets>
+                <decorator-screen name="main-decorator" location="${parameters.mainDecoratorLocation}">
+                    <decorator-section name="body">
+                        <screenlet title="${uiLabelMap.FinanceLeaseMasterCreate}">
+                            <include-form name="CreateLeaseMasterAgreement" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                        </screenlet>
+                        <screenlet title="${uiLabelMap.FinanceLeaseMasterAgreements}">
+                            <include-grid name="ListLeaseMasterAgreements" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                        </screenlet>
+                    </decorator-section>
+                </decorator-screen>
+            </widgets>
+        </section>
+    </screen>
+
+    <screen name="ManageLeaseMasterAgreement">
+        <section>
+            <actions>
+                <set field="titleProperty" value="FinanceLeaseMasterAgreement"/>
+                <set field="headerItem" value="LeaseMasterAgreements"/>
+                <script location="component://finance/groovyScripts/lease/PrepareLeaseMasterAgreement.groovy"/>
+            </actions>
+            <widgets>
+                <decorator-screen name="main-decorator" location="${parameters.mainDecoratorLocation}">
+                    <decorator-section name="body">
+                        <section>
+                            <condition><not><if-empty field="leaseMasterAgreement"/></not></condition>
+                            <widgets>
+                                <screenlet title="${uiLabelMap.FinanceLeaseMasterAgreement}">
+                                    <include-form name="ViewLeaseMasterAgreement" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                </screenlet>
+                                <screenlet title="${uiLabelMap.FinanceLeaseMasterTotals}">
+                                    <include-form name="ViewLeaseMasterTotals" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                </screenlet>
+                                <screenlet title="${uiLabelMap.FinanceLeaseMasterChildren}">
+                                    <include-grid name="ListLeaseMasterChildren" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                </screenlet>
+                                <section>
+                                    <condition><if-compare field="leaseMasterAgreement.statusId" operator="equals" value="LSMA_ACTIVE"/></condition>
+                                    <widgets>
+                                        <screenlet title="${uiLabelMap.FinanceLeaseMasterAttach}">
+                                            <include-form name="AttachLeaseToMaster" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                        </screenlet>
+                                        <screenlet title="${uiLabelMap.FinanceLeaseMasterClose}">
+                                            <include-form name="CloseLeaseMasterAgreement" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                        </screenlet>
+                                    </widgets>
+                                </section>
+                            </widgets>
+                            <fail-widgets>
+                                <label style="h3" text="${uiLabelMap.FinanceLeaseMasterNotFound}"/>
+                            </fail-widgets>
+                        </section>
+                    </decorator-section>
+                </decorator-screen>
+            </widgets>
+        </section>
+    </screen>
     <!-- Lease agreement: header, assets, confirmed payment schedule (STEP L2) -->
     <screen name="ManageLeaseAgreement">
         <section>

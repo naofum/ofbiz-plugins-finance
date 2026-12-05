@@ -28,6 +28,9 @@ under the License.
         <menu-item name="LeaseAgreements" title="${uiLabelMap.FinanceLeaseAgreements}">
             <link target="FindLeaseAgreement"/>
         </menu-item>
+        <menu-item name="LeaseMasterAgreements" title="${uiLabelMap.FinanceLeaseMasterAgreements}">
+            <link target="FindLeaseMasterAgreement"/>
+        </menu-item>
         <menu-item name="LeaseExpiry" title="${uiLabelMap.FinanceLeaseExpiryList}">
             <link target="FindLeaseExpiry"/>
         </menu-item>        <menu-item name="LeaseInquiry" title="${uiLabelMap.FinanceLeaseInquiry}">

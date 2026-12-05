@@ -75,6 +75,17 @@ Map createLeaseApplication() {
     if (checked.error) {
         return error(checked.error)
     }
+    // STEP L19e: an individual lease under a master (fleet) agreement of the same lessee and currency.
+    String masterId = param('leaseMasterAgreementId')
+    String applicationCurrency = param('currencyUomId') ?: checked.financialProduct.currencyUomId
+    if (masterId) {
+        String invalid = org.apache.ofbiz.finance.lease.LeaseMasterServices.checkMasterFor(
+                org.apache.ofbiz.finance.lease.LeaseMasterServices.findMaster(delegator, masterId),
+                parameters.applicantPartyId as String, applicationCurrency as String)
+        if (invalid) {
+            return error(label(invalid, [leaseMasterAgreementId: masterId]))
+        }
+    }
     // Applications are created only in the initial RECEIVED state; later status
     // changes must go through setLeaseApplicationStatus.
     String leaseApplicationId = delegator.getNextSeqId('LeaseApplication')
@@ -84,7 +95,8 @@ Map createLeaseApplication() {
             productId          : parameters.productId,
             applicantPartyId   : parameters.applicantPartyId,
             statusId           : 'LEASEAPP_RECEIVED',
-            currencyUomId      : param('currencyUomId') ?: checked.financialProduct.currencyUomId,
+            currencyUomId      : applicationCurrency,
+            leaseMasterAgreementId: masterId ?: null,
             requestedTermMonths: parameters.requestedTermMonths,
             applicationDate    : parameters.applicationDate ?: now,
             purpose            : param('purpose'),
@@ -105,7 +117,7 @@ Map updateLeaseApplication() {
         return error(notEditable)
     }
     List<String> fields = ['productId', 'applicantPartyId', 'currencyUomId', 'requestedTermMonths',
-                           'applicationDate', 'purpose', 'comments']
+                           'applicationDate', 'purpose', 'comments', 'leaseMasterAgreementId']
     fields.each { String f ->
         if (param(f) != null) {
             application.set(f, param(f))
@@ -114,6 +126,15 @@ Map updateLeaseApplication() {
     Map checked = validateProductAndTerm(application.productId, application.requestedTermMonths)
     if (checked.error) {
         return error(checked.error)
+    }
+    // STEP L19e: the master (fleet) agreement must fit the applicant and currency.
+    if (application.leaseMasterAgreementId) {
+        String invalid = org.apache.ofbiz.finance.lease.LeaseMasterServices.checkMasterFor(
+                org.apache.ofbiz.finance.lease.LeaseMasterServices.findMaster(delegator, application.leaseMasterAgreementId as String),
+                application.applicantPartyId as String, application.currencyUomId as String)
+        if (invalid) {
+            return error(label(invalid, [leaseMasterAgreementId: application.leaseMasterAgreementId]))
+        }
     }
     application.store()
     return success()

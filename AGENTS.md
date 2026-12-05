@@ -62,6 +62,7 @@
 - 都度請求（STEP L19b、`SPEC_LEASE.md` 21.7）：リース料表以外の請求は `createLeaseCharge`（`LeaseCharge`、業務STATUS `LSCHG_*`）だけで作る。貸方の科目と消費税の既定は `LeaseChargeType`、税率は請求日のもの。都度請求の請求書は `LeaseChargeServices.chargeInvoices` で契約の請求書の一覧（入金・前受金・延滞・完了・将来キャッシュフロー）に含め、延滞では遅延損害金の計算基礎に入れない。返還した物件の `chargePendingFlag` が Y の間は完了しない。取消は入金・充当のない請求だけ（`cancelLeaseCharge`、理由必須）。
 - 法定費用・保険（STEP L19c、`SPEC_LEASE.md` 21.8）：構成要素の消費税の既定は `LeaseComponentRevenueAccount.defaultTaxClassEnumId`（`LeaseComponentSettings.defaultTaxClass`）。重量税のように車検ごとに納める税目は `LeasePublicChargeType.assessmentEventEnumId=LSPC_EVT_INSPECT` で、毎年の申告に入れず、`recordLeaseVehicleInspection` で申告・納付する（`declareInspectionCharges`）。
 - クローズドエンド／オープンエンド・超過走行（STEP L19d、`SPEC_LEASE.md` 21.9）：条件（`residualSettlementEnumId`・`mileageLimitPerMonth`・`excessMileageRate`）は商品の既定から見積で決め、契約へ写す。オープンエンドか上限のある契約は返還で自動的に精算待ちにし、`settleLeaseVehicleReturn`（物件ごとに 1 回、`LeaseVehicleReturnSettlement`）で超過走行と残価を都度請求・充当（`LEASE_OFFSET`）・返金し、精算待ちを外す。
+- フリート契約（STEP L19e、`SPEC_LEASE.md` 21.10）：基本契約は `LeaseMasterAgreement`（業務STATUS `LSMA_*`）と共通台帳（契約種別 `LEASE_MASTER`、元本 0、アダプタなし）。個別契約は今の流れで作り、申込の `leaseMasterAgreementId` から契約の作成で共通台帳の親につなぐ。請求・入金・延滞は個別契約のままで、基本契約は照会（`getLeaseMasterAgreementSummary`）だけ。基本契約の条件は見積で商品の既定より優先する。
 
 ## Data Rules
 - `data/*TypeData.xml` はseed、`data/*DemoData.xml` はdemo、`testdef/data/*` はテスト専用。用途を混在させない。

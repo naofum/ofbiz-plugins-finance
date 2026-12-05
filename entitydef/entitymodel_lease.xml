@@ -92,6 +92,7 @@ under the License.
         <field name="applicationDate" type="date-time"></field>
         <field name="purpose" type="description"></field>
         <field name="comments" type="comment"></field>
+        <field name="leaseMasterAgreementId" type="id"><description>STEP L19e: master (fleet) agreement the individual lease is made under; its default terms apply to the quote</description></field>
         <prim-key field="leaseApplicationId"/>
         <relation type="one" fk-name="LEASEAPP_PROD" rel-entity-name="FinancialProductLease">
             <key-map field-name="productId"/>
@@ -1544,6 +1545,47 @@ under the License.
         <relation type="one" fk-name="LEASEVRS_ASSET" rel-entity-name="LeaseAgreementAsset">
             <key-map field-name="leaseAgreementId"/>
             <key-map field-name="assetSeqId"/>
+        </relation>
+    </entity>
+    <!-- ========================================================= -->
+    <!-- STEP L19e: master (fleet) agreement. Its common ledger    -->
+    <!-- row (contract type LEASE_MASTER, principal 0) is the      -->
+    <!-- parent of the individual lease contracts (one per         -->
+    <!-- vehicle). Billing stays on the individual leases.         -->
+    <!-- ========================================================= -->
+    <entity entity-name="LeaseMasterAgreement" package-name="org.apache.ofbiz.finance.lease"
+            title="Lease master (fleet) agreement">
+        <field name="leaseMasterAgreementId" type="id"><description>primary sequenced ID</description></field>
+        <field name="financeContractId" type="id"><description>common ledger row (LEASE_MASTER); parent of the individual contracts</description></field>
+        <field name="masterTypeEnumId" type="id"><description>LEASE_MASTER_TYPE: LSMA_FLEET</description></field>
+        <field name="statusId" type="id"><description>LEASE_MASTER_STATUS: LSMA_ACTIVE / LSMA_CLOSED (services only)</description></field>
+        <field name="organizationPartyId" type="id"></field>
+        <field name="lesseePartyId" type="id"></field>
+        <field name="productId" type="id"><description>default lease product of the individual leases</description></field>
+        <field name="currencyUomId" type="id"></field>
+        <field name="agreementDate" type="date-time"></field>
+        <field name="description" type="description"></field>
+        <field name="calcInterestRate" type="fixed-point"><description>default of the individual quotes (before the product default)</description></field>
+        <field name="residualSettlementEnumId" type="id"><description>default of the individual quotes</description></field>
+        <field name="mileageLimitPerMonth" type="fixed-point"><description>default of the individual quotes</description></field>
+        <field name="excessMileageRate" type="currency-amount"><description>default of the individual quotes</description></field>
+        <field name="closedDate" type="date-time"></field>
+        <field name="createdDate" type="date-time"></field>
+        <prim-key field="leaseMasterAgreementId"/>
+        <relation type="one" fk-name="LEASEMA_CTR" rel-entity-name="FinanceContract">
+            <key-map field-name="financeContractId"/>
+        </relation>
+        <relation type="one" fk-name="LEASEMA_STTS" rel-entity-name="StatusItem">
+            <key-map field-name="statusId"/>
+        </relation>
+        <relation type="one" fk-name="LEASEMA_LESSEE" title="Lessee" rel-entity-name="Party">
+            <key-map field-name="lesseePartyId" rel-field-name="partyId"/>
+        </relation>
+        <relation type="one" fk-name="LEASEMA_PROD" rel-entity-name="FinancialProduct">
+            <key-map field-name="productId"/>
+        </relation>
+        <relation type="one-nofk" title="MasterType" rel-entity-name="Enumeration">
+            <key-map field-name="masterTypeEnumId" rel-field-name="enumId"/>
         </relation>
     </entity>
 </entitymodel>
