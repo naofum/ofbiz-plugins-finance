@@ -789,6 +789,37 @@ under the License.
             <redirect-parameter name="leaseAgreementId"/>
         </response>
     </request-map>
+    <!-- STEP L19a: vehicles -->
+    <request-map uri="recordLeaseVehicleRegistration">
+        <security https="true" auth="true"/>
+        <event type="service" invoke="recordLeaseVehicleRegistration"/>
+        <response name="success" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+        <response name="error" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+    </request-map>
+    <request-map uri="recordLeaseVehicleInspection">
+        <security https="true" auth="true"/>
+        <event type="service" invoke="recordLeaseVehicleInspection"/>
+        <response name="success" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+        <response name="error" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+    </request-map>
+    <request-map uri="recordLeaseAssetMeter">
+        <security https="true" auth="true"/>
+        <event type="service" invoke="recordLeaseAssetMeter"/>
+        <response name="success" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+        <response name="error" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+    </request-map>
     <request-map uri="receiveLeaseAdvance">
         <security https="true" auth="true"/>
         <event type="service" invoke="receiveLeaseAdvance"/>

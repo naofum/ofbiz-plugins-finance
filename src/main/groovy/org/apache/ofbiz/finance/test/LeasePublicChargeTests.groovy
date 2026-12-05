@@ -134,6 +134,12 @@ class LeasePublicChargeTests extends OFBizTestCase {
         String agreementId = agreement.leaseAgreementId
         ok(dispatcher.runSync('recordLeaseAssetPurchase', [leaseAgreementId: agreementId, assetSeqId: '00001',
                 purchaseDate: ts(start), userLogin: userLogin]))
+        if (fixedAssetTypeId == 'VEHICLE') {
+            // STEP L19a: a vehicle needs the VIN and a valid inspection certificate at the acceptance.
+            ok(dispatcher.runSync('recordLeaseVehicleRegistration', [leaseAgreementId: agreementId, assetSeqId: '00001',
+                    vin: 'VIN-' + agreementId, registrationNumber: 'TEST ' + agreementId, inspectionFromDate: ts(start),
+                    inspectionThruDate: ts(start.plusYears(3)), userLogin: userLogin]))
+        }
         ok(dispatcher.runSync('acceptLeaseAgreement', [leaseAgreementId: agreementId, acceptanceDate: ts(start),
                 userLogin: userLogin]))
         // Set the asset municipality and useful life for the valuation.

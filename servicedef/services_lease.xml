@@ -833,4 +833,60 @@ under the License.
         <attribute name="acctgTransId" type="String" mode="OUT" optional="true"/>
         <attribute name="agreementCompleted" type="Boolean" mode="OUT" optional="true"/>
     </service>
+
+    <!-- STEP L19a: vehicles (identification, inspection certificate, inspection tasks, odometer). SPEC_LEASE.md 21 -->
+    <service name="recordLeaseVehicleRegistration" engine="java"
+            location="org.apache.ofbiz.finance.lease.LeaseVehicleServices" invoke="recordLeaseVehicleRegistration" auth="true">
+        <description>Register the VIN (core FixedAssetIdent VIN) and / or a registration / inspection certificate (core
+            FixedAssetRegistration: registrationNumber, fromDate = issue date, thruDate = expiry) of an agreement asset
+            (agreement CONTRACTED, ACTIVE or TERMINATED). A certificate older than the latest one is rejected.</description>
+        <permission-service service-name="financeGenericPermission" main-action="UPDATE"/>
+        <attribute name="leaseAgreementId" type="String" mode="IN" optional="false"/>
+        <attribute name="assetSeqId" type="String" mode="IN" optional="false"/>
+        <attribute name="vin" type="String" mode="IN" optional="true"><description>車台番号</description></attribute>
+        <attribute name="registrationNumber" type="String" mode="IN" optional="true"><description>登録番号 (number plate); defaults to the latest certificate</description></attribute>
+        <attribute name="inspectionFromDate" type="Timestamp" mode="IN" optional="true"><description>certificate issue date (交付日)</description></attribute>
+        <attribute name="inspectionThruDate" type="Timestamp" mode="IN" optional="true"><description>expiry of the certificate (有効期間の満了日)</description></attribute>
+        <attribute name="registrationDate" type="Timestamp" mode="IN" optional="true"><description>first registration (初度登録); defaults to the latest certificate, else the issue date</description></attribute>
+        <attribute name="govAgencyPartyId" type="String" mode="IN" optional="true"><description>transport bureau (運輸支局)</description></attribute>
+        <attribute name="fixedAssetId" type="String" mode="OUT" optional="true"/>
+    </service>
+    <service name="recordLeaseVehicleInspection" engine="java"
+            location="org.apache.ofbiz.finance.lease.LeaseVehicleServices" invoke="recordLeaseVehicleInspection" auth="true">
+        <description>Record a vehicle inspection (車検) of a leased asset of an ACTIVE lease: the new certificate, the odometer
+            reading and the completion of the inspection task (FINWE_INSPECTION) of the previous expiry. The cost is booked
+            with the maintenance result (STEP L11) or the supplier invoice.</description>
+        <permission-service service-name="financeGenericPermission" main-action="UPDATE"/>
+        <attribute name="leaseAgreementId" type="String" mode="IN" optional="false"/>
+        <attribute name="assetSeqId" type="String" mode="IN" optional="false"/>
+        <attribute name="inspectionDate" type="Timestamp" mode="IN" optional="true"><description>= issue date of the new certificate; defaults to today</description></attribute>
+        <attribute name="inspectionThruDate" type="Timestamp" mode="IN" optional="false"><description>new expiry</description></attribute>
+        <attribute name="registrationNumber" type="String" mode="IN" optional="true"/>
+        <attribute name="govAgencyPartyId" type="String" mode="IN" optional="true"/>
+        <attribute name="meterValue" type="BigDecimal" mode="IN" optional="true"><description>odometer (km)</description></attribute>
+        <attribute name="workEffortId" type="String" mode="OUT" optional="true"><description>completed inspection task</description></attribute>
+    </service>
+    <service name="recordLeaseAssetMeter" engine="java"
+            location="org.apache.ofbiz.finance.lease.LeaseVehicleServices" invoke="recordLeaseAssetMeter" auth="true">
+        <description>Record an odometer reading (core FixedAssetMeter, DISTANCE, km) of an agreement asset; a reading may not
+            be lower than an earlier one (nor higher than a later one)</description>
+        <permission-service service-name="financeGenericPermission" main-action="UPDATE"/>
+        <attribute name="leaseAgreementId" type="String" mode="IN" optional="false"/>
+        <attribute name="assetSeqId" type="String" mode="IN" optional="false"/>
+        <attribute name="meterValue" type="BigDecimal" mode="IN" optional="false"/>
+        <attribute name="readingDate" type="Timestamp" mode="IN" optional="true"/>
+    </service>
+    <service name="runLeaseVehicleInspectionBatch" engine="java" transaction-timeout="1800"
+            location="org.apache.ofbiz.finance.lease.LeaseVehicleServices" invoke="runLeaseVehicleInspectionBatch" auth="true">
+        <description>For the leased vehicles of ACTIVE leases whose certificate expires within daysAhead days (default
+            LeaseAssetTypeProfile.inspectionTaskDays, else lease.vehicle.inspection.days) and not after the lease end
+            (including re-lease): create the inspection task FINWE_INSPECTION (one per contract x asset x expiry)</description>
+        <permission-service service-name="financeGenericPermission" main-action="CREATE"/>
+        <attribute name="processingDate" type="Timestamp" mode="IN" optional="true"/>
+        <attribute name="daysAhead" type="Long" mode="IN" optional="true"/>
+        <attribute name="leaseAgreementId" type="String" mode="IN" optional="true"><description>empty = all ACTIVE agreements</description></attribute>
+        <attribute name="assigneePartyId" type="String" mode="IN" optional="true"/>
+        <attribute name="processedAgreementCount" type="Long" mode="OUT" optional="true"/>
+        <attribute name="createdCount" type="Long" mode="OUT" optional="true"/>
+    </service>
 </services>

@@ -61,6 +61,7 @@ under the License.
     <entity-resource type="data" reader-name="demo" loader="main" location="data/FinanceSecurityPermissionDemoData.xml"/>
     <!-- FinanceLeaseDemoData.xml first: the lease status snapshots in FinanceStatusDemoData.xml use its product, supplier and tax data. -->
     <entity-resource type="data" reader-name="demo" loader="main" location="data/FinanceLeaseDemoData.xml"/>
+    <entity-resource type="data" reader-name="demo" loader="main" location="data/FinanceVehicleDemoData.xml"/>
     <entity-resource type="data" reader-name="demo" loader="main" location="data/FinanceStatusDemoData.xml"/>
 
     <!-- service resources -->

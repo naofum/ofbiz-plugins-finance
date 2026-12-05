@@ -1403,4 +1403,34 @@ under the License.
             <key-map field-name="acctgTransId"/>
         </relation>
     </entity>
+    <!-- ========================================================= -->
+    <!-- STEP L19a: profile of an asset type (vehicles: identifiers, -->
+    <!-- registration / inspection certificate). The nearest type   -->
+    <!-- with a profile (walking up FixedAssetType.parentTypeId)    -->
+    <!-- applies; no profile = no requirement.                      -->
+    <!-- ========================================================= -->
+    <entity entity-name="LeaseAssetTypeProfile" package-name="org.apache.ofbiz.finance.lease"
+            title="Lease asset type profile">
+        <field name="fixedAssetTypeId" type="id"></field>
+        <field name="requiresRegistration" type="indicator"><description>Y = a registration / inspection certificate (core FixedAssetRegistration) valid on the acceptance date is required (vehicles: 車検証)</description></field>
+        <field name="inspectionTaskDays" type="numeric"><description>days before the certificate expiry (thruDate) when the inspection task is created; empty = lease.vehicle.inspection.days</description></field>
+        <field name="description" type="description"></field>
+        <prim-key field="fixedAssetTypeId"/>
+        <relation type="one" fk-name="LEASEATP_TYPE" rel-entity-name="FixedAssetType">
+            <key-map field-name="fixedAssetTypeId"/>
+        </relation>
+    </entity>
+    <entity entity-name="LeaseAssetTypeIdentReq" package-name="org.apache.ofbiz.finance.lease"
+            title="Required identifier of a lease asset type">
+        <field name="fixedAssetTypeId" type="id"></field>
+        <field name="fixedAssetIdentTypeId" type="id"><description>core FixedAssetIdentType (e.g. VIN = 車台番号)</description></field>
+        <prim-key field="fixedAssetTypeId"/>
+        <prim-key field="fixedAssetIdentTypeId"/>
+        <relation type="one" fk-name="LEASEATIR_PROF" rel-entity-name="LeaseAssetTypeProfile">
+            <key-map field-name="fixedAssetTypeId"/>
+        </relation>
+        <relation type="one" fk-name="LEASEATIR_IDT" rel-entity-name="FixedAssetIdentType">
+            <key-map field-name="fixedAssetIdentTypeId"/>
+        </relation>
+    </entity>
 </entitymodel>

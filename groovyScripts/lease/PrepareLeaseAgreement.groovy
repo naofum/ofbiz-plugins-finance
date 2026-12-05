@@ -199,3 +199,26 @@ context.leaseAssetSplits = from('LeaseAssetSplit').where('leaseAgreementId', lea
 context.canSplit = context.isActive && !context.reLeases.any { it.statusId != 'LSREL_CANCELLED' } &&
         !context.leaseModifications.any { it.reversedDate == null }
 context.isCollectingOnly = leaseAgreement.statusId in ['LEASEAGR_TERMINATED', 'LEASEAGR_SPLIT']
+
+// STEP L19a: vehicles (profile with a certificate) - VIN, latest certificate and odometer per asset line.
+context.assetLines.each { Map row ->
+    GenericValue profile = org.apache.ofbiz.finance.lease.LeaseVehicleServices.profile(delegator, row.fixedAssetTypeId as String)
+    row.isVehicle = profile != null && profile.requiresRegistration == 'Y'
+    if (row.isVehicle && row.fixedAssetId) {
+        row.vin = from('FixedAssetIdent').where('fixedAssetId', row.fixedAssetId, 'fixedAssetIdentTypeId', 'VIN').queryOne()?.idValue
+        GenericValue reg = org.apache.ofbiz.finance.lease.LeaseVehicleServices.latestRegistration(delegator, row.fixedAssetId as String)
+        row.registrationNumber = reg?.registrationNumber
+        row.inspectionThruDate = reg?.thruDate
+        row.odometer = org.apache.ofbiz.finance.lease.LeaseVehicleServices.latestMeter(delegator, row.fixedAssetId as String)?.meterValue
+    }
+}
+context.vehicleAssets = context.assetLines.findAll { it.isVehicle && it.fixedAssetId }
+context.isVehicle = context.assetLines.any { it.isVehicle }
+context.canRecordVehicle = leaseAgreement.statusId in ['LEASEAGR_CONTRACTED', 'LEASEAGR_ACTIVE', 'LEASEAGR_TERMINATED']
+context.vehicleCertificates = context.vehicleAssets.collectMany { Map row ->
+    from('FixedAssetRegistration').where('fixedAssetId', row.fixedAssetId).orderBy('-fromDate').queryList().collect { GenericValue r ->
+        Map m = new LinkedHashMap(r.getAllFields())
+        m.assetSeqId = row.assetSeqId
+        return m
+    }
+}

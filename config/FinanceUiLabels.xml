@@ -2777,4 +2777,84 @@ under the License.
         <value xml:lang="en">The split status of lease ${leaseAgreementId} is changed only by the contract split and the collection</value>
         <value xml:lang="ja">リース契約 ${leaseAgreementId} の分割済の状態は、契約分割と回収でだけ変わります</value>
     </property>
+    <property key="FinanceLeaseVehicleIdentMissing">
+        <value xml:lang="en">Asset ${assetSeqId} needs the identifier ${fixedAssetIdentTypeId} (e.g. VIN) before the acceptance</value>
+        <value xml:lang="ja">物件 ${assetSeqId} は検収の前に識別番号 ${fixedAssetIdentTypeId}（車台番号 等）の登録が必要です</value>
+    </property>
+    <property key="FinanceLeaseVehicleRegistrationMissing">
+        <value xml:lang="en">Asset ${assetSeqId} needs a registration / inspection certificate valid on the acceptance date</value>
+        <value xml:lang="ja">物件 ${assetSeqId} は検収日に有効な車検証の登録が必要です</value>
+    </property>
+    <property key="FinanceLeaseVehicleAgreementClosed">
+        <value xml:lang="en">Vehicle data can be recorded only for a contracted, active or terminated lease: ${leaseAgreementId}</value>
+        <value xml:lang="ja">車両の情報は契約済・有効・中途解約のリースでだけ登録できます: ${leaseAgreementId}</value>
+    </property>
+    <property key="FinanceLeaseVehicleNoFixedAsset">
+        <value xml:lang="en">Asset ${assetSeqId} has no fixed asset yet (record the purchase first)</value>
+        <value xml:lang="ja">物件 ${assetSeqId} にはまだ固定資産がありません（先に購入を記録してください）</value>
+    </property>
+    <property key="FinanceLeaseVehicleCertificateInvalid">
+        <value xml:lang="en">The certificate needs the issue date and an expiry after it</value>
+        <value xml:lang="ja">車検証には交付日と、それより後の満了日が必要です</value>
+    </property>
+    <property key="FinanceLeaseVehicleCertificateOlder">
+        <value xml:lang="en">The certificate is older than the latest one (${fromDate})</value>
+        <value xml:lang="ja">車検証が登録済みの最新のもの（${fromDate}）より古い日付です</value>
+    </property>
+    <property key="FinanceLeaseVehicleMeterInvalid">
+        <value xml:lang="en">Invalid odometer reading: ${meterValue}</value>
+        <value xml:lang="ja">走行距離が正しくありません: ${meterValue}</value>
+    </property>
+    <property key="FinanceLeaseVehicleMeterDecreasing">
+        <value xml:lang="en">The odometer reading ${meterValue} is inconsistent with the reading ${lastValue}</value>
+        <value xml:lang="ja">走行距離 ${meterValue} が記録済みの値 ${lastValue} と合いません（減っています）</value>
+    </property>
+    <property key="FinanceLeaseVehicle">
+        <value xml:lang="en">Vehicle</value>
+        <value xml:lang="ja">車両</value>
+    </property>
+    <property key="FinanceLeaseVehicleVin">
+        <value xml:lang="en">VIN</value>
+        <value xml:lang="ja">車台番号</value>
+    </property>
+    <property key="FinanceLeaseVehicleRegNumber">
+        <value xml:lang="en">Registration number</value>
+        <value xml:lang="ja">登録番号</value>
+    </property>
+    <property key="FinanceLeaseVehicleCertFrom">
+        <value xml:lang="en">Certificate issued</value>
+        <value xml:lang="ja">車検証の交付日</value>
+    </property>
+    <property key="FinanceLeaseVehicleCertThru">
+        <value xml:lang="en">Inspection expiry</value>
+        <value xml:lang="ja">車検満了日</value>
+    </property>
+    <property key="FinanceLeaseVehicleOdometer">
+        <value xml:lang="en">Odometer (km)</value>
+        <value xml:lang="ja">走行距離（km）</value>
+    </property>
+    <property key="FinanceLeaseVehicleRegister">
+        <value xml:lang="en">Register</value>
+        <value xml:lang="ja">登録する</value>
+    </property>
+    <property key="FinanceLeaseVehicleRecordInspection">
+        <value xml:lang="en">Record the inspection</value>
+        <value xml:lang="ja">車検を記録する</value>
+    </property>
+    <property key="FinanceLeaseVehicleRecordMeter">
+        <value xml:lang="en">Record the odometer</value>
+        <value xml:lang="ja">走行距離を記録する</value>
+    </property>
+    <property key="FinanceLeaseVehicleCertificates">
+        <value xml:lang="en">Inspection certificates</value>
+        <value xml:lang="ja">車検証の履歴</value>
+    </property>
+    <property key="FinanceLeaseVehicleInspectionDate">
+        <value xml:lang="en">Inspection date</value>
+        <value xml:lang="ja">車検日</value>
+    </property>
+    <property key="FinanceLeaseVehicleReadingDate">
+        <value xml:lang="en">Reading date</value>
+        <value xml:lang="ja">記録日</value>
+    </property>
 </resource>

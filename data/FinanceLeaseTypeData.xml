@@ -332,4 +332,11 @@ under the License.
     <StatusValidChange statusId="LEASEAGR_ACTIVE" statusIdTo="LEASEAGR_SPLIT" transitionName="Split"/>
     <StatusValidChange statusId="LEASEAGR_SPLIT" statusIdTo="LEASEAGR_COMPLETED" transitionName="Complete"/>
     <StatusItem description="Moved to a split agreement" sequenceId="07" statusCode="SPLIT" statusId="LSAST_SPLIT" statusTypeId="LEASE_ASSET_STATUS"/>
+    <!-- STEP L19a: vehicles (SPEC_LEASE.md 21). VIN (core FixedAssetIdent) and a registration /
+         inspection certificate (core FixedAssetRegistration: registrationNumber = 登録番号,
+         fromDate = 交付日, thruDate = 有効期間の満了日) are required at the acceptance. -->
+    <LeaseAssetTypeProfile fixedAssetTypeId="VEHICLE" requiresRegistration="Y" description="Vehicle: VIN and inspection certificate (車台番号・車検証)"/>
+    <LeaseAssetTypeIdentReq fixedAssetTypeId="VEHICLE" fixedAssetIdentTypeId="VIN"/>
+    <Enumeration description="Vehicle inspection (車検)" enumCode="INSPECTION" enumId="FINWE_INSPECTION" sequenceId="06" enumTypeId="FINANCE_WORK_TYPE"/>
+    <ProductMaintType description="Statutory periodic inspection (法定点検)" productMaintTypeId="LEASE_STAT_INSP"/>
 </entity-engine-xml>

@@ -548,6 +548,10 @@ under the License.
         </field>
         <field name="assetStatusId" title="${uiLabelMap.FinanceStatus}"><display-entity entity-name="StatusItem" key-field-name="statusId"/></field>
         <field name="fixedAssetId" title="${uiLabelMap.FinanceLeaseFixedAssetId}"><display/></field>
+        <field name="vin" title="${uiLabelMap.FinanceLeaseVehicleVin}" use-when="${isVehicle == true}"><display/></field>
+        <field name="registrationNumber" title="${uiLabelMap.FinanceLeaseVehicleRegNumber}" use-when="${isVehicle == true}"><display/></field>
+        <field name="inspectionThruDate" title="${uiLabelMap.FinanceLeaseVehicleCertThru}" use-when="${isVehicle == true}"><display type="date"/></field>
+        <field name="odometer" title="${uiLabelMap.FinanceLeaseVehicleOdometer}" use-when="${isVehicle == true}"><display/></field>
         <field name="invoiceId" title="${uiLabelMap.FinanceLeasePurchaseInvoice}"><display/></field>
         <field name="paymentId" title="${uiLabelMap.FinanceLeaseSupplierPayment}"><display/></field>
         <field name="purchaseLink" title=" " widget-style="buttontext" use-when="${canPurchase == true}">
@@ -571,6 +575,47 @@ under the License.
         </field>
     </grid>
 
+    <!-- STEP L19a: vehicles -->
+    <form name="RecordLeaseVehicleRegistration" type="single" target="recordLeaseVehicleRegistration">
+        <field name="leaseAgreementId"><hidden value="${leaseAgreement.leaseAgreementId}"/></field>
+        <field name="assetSeqId" title="${uiLabelMap.FinanceLeaseAssetSeqId}">
+            <drop-down allow-empty="false"><list-options list-name="vehicleAssets" key-name="assetSeqId" description="${assetSeqId} ${assetName}"/></drop-down>
+        </field>
+        <field name="vin" title="${uiLabelMap.FinanceLeaseVehicleVin}"><text size="25"/></field>
+        <field name="registrationNumber" title="${uiLabelMap.FinanceLeaseVehicleRegNumber}"><text size="25"/></field>
+        <field name="inspectionFromDate" title="${uiLabelMap.FinanceLeaseVehicleCertFrom}"><date-time type="date"/></field>
+        <field name="inspectionThruDate" title="${uiLabelMap.FinanceLeaseVehicleCertThru}"><date-time type="date"/></field>
+        <field name="submitButton" title="${uiLabelMap.FinanceLeaseVehicleRegister}"><submit button-type="button"/></field>
+    </form>
+
+    <form name="RecordLeaseVehicleInspection" type="single" target="recordLeaseVehicleInspection">
+        <field name="leaseAgreementId"><hidden value="${leaseAgreement.leaseAgreementId}"/></field>
+        <field name="assetSeqId" title="${uiLabelMap.FinanceLeaseAssetSeqId}">
+            <drop-down allow-empty="false"><list-options list-name="vehicleAssets" key-name="assetSeqId" description="${assetSeqId} ${assetName}"/></drop-down>
+        </field>
+        <field name="inspectionDate" title="${uiLabelMap.FinanceLeaseVehicleInspectionDate}" tooltip="${uiLabelMap.FinanceLeaseDefaultToday}"><date-time type="date"/></field>
+        <field name="inspectionThruDate" title="${uiLabelMap.FinanceLeaseVehicleCertThru}" required-field="true"><date-time type="date"/></field>
+        <field name="meterValue" title="${uiLabelMap.FinanceLeaseVehicleOdometer}"><text size="12"/></field>
+        <field name="submitButton" title="${uiLabelMap.FinanceLeaseVehicleRecordInspection}"><submit button-type="button"/></field>
+    </form>
+
+    <form name="RecordLeaseAssetMeter" type="single" target="recordLeaseAssetMeter">
+        <field name="leaseAgreementId"><hidden value="${leaseAgreement.leaseAgreementId}"/></field>
+        <field name="assetSeqId" title="${uiLabelMap.FinanceLeaseAssetSeqId}">
+            <drop-down allow-empty="false"><list-options list-name="vehicleAssets" key-name="assetSeqId" description="${assetSeqId} ${assetName}"/></drop-down>
+        </field>
+        <field name="meterValue" title="${uiLabelMap.FinanceLeaseVehicleOdometer}" required-field="true"><text size="12"/></field>
+        <field name="readingDate" title="${uiLabelMap.FinanceLeaseVehicleReadingDate}" tooltip="${uiLabelMap.FinanceLeaseDefaultToday}"><date-time type="date"/></field>
+        <field name="submitButton" title="${uiLabelMap.FinanceLeaseVehicleRecordMeter}"><submit button-type="button"/></field>
+    </form>
+
+    <grid name="ListLeaseVehicleCertificates" list-name="vehicleCertificates" paginate="false"
+            odd-row-style="alternate-row" header-row-style="header-row-2" default-table-style="basic-table hover-bar">
+        <field name="assetSeqId" title="${uiLabelMap.FinanceLeaseAssetSeqId}"><display/></field>
+        <field name="registrationNumber" title="${uiLabelMap.FinanceLeaseVehicleRegNumber}"><display/></field>
+        <field name="fromDate" title="${uiLabelMap.FinanceLeaseVehicleCertFrom}"><display type="date"/></field>
+        <field name="thruDate" title="${uiLabelMap.FinanceLeaseVehicleCertThru}"><display type="date"/></field>
+    </grid>
     <form name="AcceptLeaseAgreement" type="single" target="acceptLeaseAgreement">
         <field name="leaseAgreementId"><hidden value="${leaseAgreement.leaseAgreementId}"/></field>
         <field name="acceptanceDate" title="${uiLabelMap.FinanceLeaseAcceptanceDate}" required-field="true"><date-time type="date"/></field>

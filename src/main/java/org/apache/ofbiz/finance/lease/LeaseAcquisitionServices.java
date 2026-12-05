@@ -338,6 +338,14 @@ public final class LeaseAcquisitionServices {
             if (start.before(agreementDay) || (latestPurchase != null && start.before(dayStart(latestPurchase)))) {
                 return error("FinanceLeaseAcceptDateInvalid", UtilMisc.toMap("acceptanceDate", start), locale);
             }
+            // STEP L19a: identification required by the asset type profile (vehicles: VIN and a valid certificate).
+            for (GenericValue asset : assets) {
+                String[] missing = LeaseVehicleServices.missingIdentification(delegator, asset, start);
+                if (missing != null) {
+                    return error(missing[0], UtilMisc.toMap("assetSeqId", asset.getString("assetSeqId"),
+                            "fixedAssetIdentTypeId", missing[1]), locale);
+                }
+            }
 
             // Re-date the confirmed schedule from the lease start (new revision; amounts unchanged).
             GenericValue latest = EntityQuery.use(delegator).from("LeaseAgreementPaymentSchedule")

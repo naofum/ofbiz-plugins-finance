@@ -331,6 +331,28 @@ under the License.
                                 <screenlet title="${uiLabelMap.FinanceLeaseAssets}">
                                     <include-grid name="ListLeaseAgreementAssets" location="component://finance/widget/FinanceLeaseForms.xml"/>
                                 </screenlet>
+                                <!-- STEP L19a: vehicles (VIN, inspection certificate, odometer) -->
+                                <section>
+                                    <condition><not><if-empty field="vehicleAssets"/></not></condition>
+                                    <widgets>
+                                        <screenlet title="${uiLabelMap.FinanceLeaseVehicle}">
+                                            <section>
+                                                <condition><if-compare field="canRecordVehicle" operator="equals" value="true" type="Boolean"/></condition>
+                                                <widgets>
+                                                    <include-form name="RecordLeaseVehicleRegistration" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                                    <include-form name="RecordLeaseAssetMeter" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                                </widgets>
+                                            </section>
+                                            <section>
+                                                <condition><if-compare field="isActive" operator="equals" value="true" type="Boolean"/></condition>
+                                                <widgets>
+                                                    <include-form name="RecordLeaseVehicleInspection" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                                </widgets>
+                                            </section>
+                                            <include-grid name="ListLeaseVehicleCertificates" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                        </screenlet>
+                                    </widgets>
+                                </section>
                                 <section>
                                     <condition><not><if-empty field="leaseAcceptance"/></not></condition>
                                     <widgets>

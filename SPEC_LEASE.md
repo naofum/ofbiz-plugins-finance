@@ -45,6 +45,7 @@ Apache OFBiz 上に構築する独立ファイナンスモジュール（`plugin
 | L15b | 祝日カレンダーを考慮した営業日調整（共通層。`SPEC_COMMON.md` 12 章。リースは見積・検収・条件変更の期日に適用） | 完了（tests=203 / errors=0 / failures=0） |
 | L15c | 前受リース料と保証金（19 章） | 完了（tests=213 / errors=0 / failures=0） |
 | L15d | 物件分割・契約分割（20 章） | 完了（tests=217 / errors=0 / failures=0） |
+| L19a | 自動車リース：車両の識別と車検・点検（21 章） | 完了（tests=460 / errors=0 / failures=0） |
 
 前提：STEP L0（共通層の切り出し、`SPEC_COMMON.md`）の完了後に着手する。
 
@@ -1715,6 +1716,79 @@ L1〜L11 と同じで、契約の収益計上方法（`LeaseRevenueStrategy`）�
 
 ---
 
+## 21. STEP L19 — 自動車リース（オートリース）
+
+L19 は 6 つの STEP に分けて進める（2026-12-04 決定）。
+
+| STEP | 内容 | 決定 |
+|------|------|------|
+| L19a | 車両の識別と車検・点検 | 本章 21.2〜 |
+| L19b | 都度請求（汎用） | 実費・原状回復・超過走行・反則金・残価精算などを消費税の区分つきで請求し、回収状況・入金・延滞・前受金の対象にする |
+| L19c | 法定費用と保険 | 構成要素の種類ごとに消費税の既定を持たせ、見積で変更できる。既定：自動車税＝課税、重量税・自賠責＝不課税（立替）、任意保険＝課税（税理士の確認が必要）。重量税は車検ごとの納付にする |
+| L19d | クローズドエンド／オープンエンド | オープンエンドは満了時に査定額と残価の差額を**双方向**で精算する。超過走行は契約の月ごとの上限距離と 1km あたりの単価で、**返却・解約時**に計算して請求する |
+| L19e | フリート契約 | 基本契約（共通台帳の親子、L10a）の下に車両ごとの個別契約。請求は**個別のまま**、基本契約の単位で一覧・回収状況・合計を照会する |
+| L19f | 全損時の保険金精算 | **中途解約（L14）の仕組み**を理由「全損」で使い、物件は滅失。保険金を損害金に充当し、不足は借手へ請求、超過は借手へ返す |
+
+### 21.1 STEP L19a — 車両の識別と車検・点検
+
+> **状態：完了**（2026-12-04。tests=460 / errors=0 / failures=0）。
+
+### 21.2 データ
+
+| 種類 | 内容 |
+|------|------|
+| 車台番号 | core `FixedAssetIdent`（`fixedAssetIdentTypeId=VIN`）。貸手の `FixedAsset`（購入時に作成）に付ける |
+| 車検証 | core `FixedAssetRegistration` の 1 行＝車検証 1 枚。`registrationNumber`＝登録番号、`fromDate`＝交付日、`thruDate`＝有効期間の満了日（車検満了日）、`registrationDate`＝初度登録、`govAgencyPartyId`＝運輸支局。車検のたびに行を足し、履歴を残す |
+| 走行距離 | core `FixedAssetMeter`（`productMeterTypeId=DISTANCE`、km）。減らない値だけを受け付ける |
+| `LeaseAssetTypeProfile`（新規） | 物件種別のプロファイル（要件「設計上の考慮事項 4.」の一部）。`requiresRegistration`（検収日に有効な車検証が必要）、`inspectionTaskDays`（車検タスクを満了日の何日前に作るか。空＝`lease.vehicle.inspection.days`、既定 60）。物件種別の親をたどって最も近いプロファイルを使う |
+| `LeaseAssetTypeIdentReq`（新規） | 物件種別ごとの必須の識別の種類（core `FixedAssetIdentType`） |
+| seed | `VEHICLE`：車検証必須、`VIN` 必須。作業種別 `FINWE_INSPECTION`（車検）。保守の種類 `LEASE_STAT_INSP`（法定点検） |
+
+### 21.3 処理
+
+| サービス | 内容 |
+|----------|------|
+| `recordLeaseVehicleRegistration` | 車台番号と車検証を登録する（契約済・有効・中途解約の契約。物件の購入後）。車検証は交付日と、それより後の満了日が必要。最新より古い車検証は受け付けない。登録番号・初度登録・運輸支局は省略すると最新の車検証から引き継ぐ |
+| 検収（`acceptLeaseAgreement`） | プロファイルのある物件は、必須の識別番号と、検収日に有効な車検証がないと検収できない。プロファイルのない物件・固定資産のない物件（開始時投資額モード）は今と同じ |
+| `runLeaseVehicleInspectionBatch` | 有効な契約の貸出中の車両で、車検証の満了日が処理日から N 日以内のものに、車検タスク（`FINWE_INSPECTION`）を作る。契約×物件×満了日ごとに 1 件（冪等）。満了日がリースの終了日（再リースを含む、`effectiveEndDate`）より後なら作らない |
+| `recordLeaseVehicleInspection` | 車検の記録（有効な契約の貸出中の車両）：新しい車検証（交付日＝車検日）、走行距離、前の満了日のタスクの完了。車検の費用は保守の実績（L11）か仕入請求書で計上する（重量税の納付は L19c） |
+| `recordLeaseAssetMeter` | 走行距離の記録。前の記録より少ない値、後の記録より多い値は受け付けない |
+
+- 法定点検（12 か月点検 等）は、保守計画（L11）に保守の種類 `LEASE_STAT_INSP` と間隔 12 か月を登録して扱う。
+- 契約画面：物件の一覧に車台番号・登録番号・車検満了日・最新の走行距離を表示し、「車両」の画面に登録・走行距離・車検の記録のフォームと、車検証の履歴を追加した。
+
+### 21.4 テスト（`LeaseVehicleTests`、3 件）
+
+| テスト | 確認すること |
+|--------|--------------|
+| `testAcceptanceRequiresIdentification` | 車台番号がないと検収できない、車検証がない・満了済みでは検収できない、不正な車検証（日付なし・満了日が交付日以前・最新より古い）の拒否、登録番号の引き継ぎ、子の物件種別は親（`VEHICLE`）のプロファイルを使う、車両以外は今と同じ |
+| `testInspectionTaskAndRecord` | 満了日の 61 日前は作らず 60 日前に 1 件作る（再実行で増えない）、タスクの期限＝満了日、走行距離が減る記録・負の値の拒否、車検の記録で新しい車検証（履歴 2 行・登録番号の引き継ぎ）・走行距離・タスクの完了、次の満了日のタスク |
+| `testNoTaskAfterLeaseEnd` | 満了日がリースの終了後ならタスクを作らない |
+
+既存の `LeasePublicChargeTests` の車両の契約は、検収の前に車台番号と車検証を登録するように直した。
+
+### 21.5 検証
+
+| 検証項目 | 結果 |
+|----------|------|
+| XML の整形式 | 変更したすべてのファイルで OK |
+| `gradlew compileJava compileGroovy` | BUILD SUCCESSFUL |
+| seed 投入（PostgreSQL） | 新規 2 テーブル（`LEASE_ASSET_TYPE_PROFILE` / `LEASE_ASSET_TYPE_IDENT_REQ`）、503 行を変更 |
+| `gradlew "ofbiz --test component=finance"` | tests=460 / errors=0 / failures=0（14 分）。1回目は、`recordLeaseVehicleInspection` の必須の引数がないときにサービスの検証が例外になり（エラーの結果を返さない）、テストが 1 件エラーになった。テストで例外も拒否として扱うように直した |
+| demo 投入 | BUILD SUCCESSFUL。`FinanceVehicleDemoData.xml` から 346 行 |
+| 画面 | 未確認（定義のみ） |
+
+### 21.6 要確認・制約
+
+- **既存の車両の契約**：識別番号の確認は新しい検収のときだけ。検収済みの契約には影響しない。
+- **車検の周期**：満了日は車検証の値をそのまま入れる（新車 3 年・以後 2 年などの計算はしない）。
+- **走行距離の上限・超過走行**：L19d で扱う。
+- **demo**：`data/FinanceVehicleDemoData.xml`（新規、demo reader）。自動車リースの商品 `DEMO_LEASEPROD_AUTO`（物件種別 `VEHICLE`）、借手 `FD_LESSEE_AUTO`、販売店 `DEMO_AUTO_DEALER1` と、次の 3 契約のスナップショット（請求・入金・仕訳なし。リース料表は LeaseCalculator の規則で作成：計算利子率 3%・前払い・残価 0・JPY 切捨・消費税 10%）。
+  - `FDVHAGR_ACT_01`（有効）：新車。車台番号・車検証（2029-06-30 満了）・走行距離 2 件・法定点検の保守計画（`LEASE_STAT_INSP`、12 か月）。
+  - `FDVHAGR_ACT_02`（有効）：中古車。車検証が 2027-01-31 に満了するので、`runLeaseVehicleInspectionBatch`（60 日前）で車検タスクができ、`recordLeaseVehicleInspection` で記録できる。
+  - `FDVHAGR_CON_01`（契約済・購入前）：購入した後、車台番号と車検証を登録するまで検収できないことを画面で確かめられる。
+
+---
 ## STEP L22-C — 開始時投資額モード（2026-11-04）
 
 lessee / finance の転貸リース橋渡し（`plugins/leasesublease`）が、物件を購入せずに既存のリース投資資産を引き継いで転貸を開始できるようにする、汎用の追加拡張。sublease 専用ではなく、リース債権のポートフォリオ取得にも使える。
