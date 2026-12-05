@@ -1517,7 +1517,7 @@ under the License.
     <!-- mileage and, for an open-end lease, the residual value).  -->
     <!-- One row per agreement asset.                              -->
     <!-- ========================================================= -->
-    <entity entity-name="LeaseVehicleReturnSettlement" package-name="org.apache.ofbiz.finance.lease"
+    <entity entity-name="LeaseVehicleReturnSettlement" table-name="LEASE_VEHICLE_RETURN_SETL" package-name="org.apache.ofbiz.finance.lease"
             title="Settlement of a returned vehicle">
         <field name="leaseAgreementId" type="id"></field>
         <field name="assetSeqId" type="id"></field>

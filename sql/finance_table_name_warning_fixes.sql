@@ -50,4 +50,15 @@ BEGIN
     ) THEN
         ALTER TABLE lease_component_revenue_account RENAME TO lease_comp_revenue_acct;
     END IF;
+
+    -- STEP L19d (2026-12-05): LeaseVehicleReturnSettlement.
+    IF EXISTS (
+        SELECT 1 FROM pg_tables
+         WHERE schemaname = 'public' AND tablename = 'lease_vehicle_return_settlement'
+    ) AND NOT EXISTS (
+        SELECT 1 FROM pg_tables
+         WHERE schemaname = 'public' AND tablename = 'lease_vehicle_return_setl'
+    ) THEN
+        ALTER TABLE lease_vehicle_return_settlement RENAME TO lease_vehicle_return_setl;
+    END IF;
 END $$;

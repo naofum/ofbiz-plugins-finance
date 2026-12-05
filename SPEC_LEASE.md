@@ -1913,7 +1913,7 @@ L19 は 6 つの STEP に分けて進める（2026-12-04 決定）。
 | 種類 | 内容 |
 |------|------|
 | `FinancialProductLease` / `LeaseQuote` / `LeaseAgreement` に列を追加 | `residualSettlementEnumId`（`LEASE_RESID_SETTLE`：`LSRS_CLOSED` クローズドエンド・既定／`LSRS_OPEN` オープンエンド）、`mileageLimitPerMonth`（km／月、空・0＝上限なし）、`excessMileageRate`（1km あたりの単価、税抜） |
-| `LeaseVehicleReturnSettlement`（新規） | 物件ごとの返却の精算（1 回だけ）。開始時・返却時の走行距離、月数、許容距離、走行距離、超過距離、単価、超過走行の都度請求、残価、査定額、差額、残価の都度請求、未払への充当額と入金、返金額と支払 |
+| `LeaseVehicleReturnSettlement`（新規。テーブル名は 30 文字以内にするため `LEASE_VEHICLE_RETURN_SETL`、2026-12-05。今の DB は `sql/finance_table_name_warning_fixes.sql` で名前を変える） | 物件ごとの返却の精算（1 回だけ）。開始時・返却時の走行距離、月数、許容距離、走行距離、超過距離、単価、超過走行の都度請求、残価、査定額、差額、残価の都度請求、未払への充当額と入金、返金額と支払 |
 | GL（seed） | `LEASE_RESID_SETTLE` 残価精算損益 404400。都度請求の `LSCHG_RESIDUAL` の貸方をこの科目に変えた（L19b では付帯収益） |
 | 支払方法（seed） | `LEASE_OFFSET`（相殺）。組織ごとに `PaymentMethodTypeGlAccount` で 404400 に対応させる（demo・テストデータ）。現金の動きのない、未払への充当に使う |
 
