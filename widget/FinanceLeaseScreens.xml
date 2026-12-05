@@ -158,6 +158,15 @@ under the License.
                                 </screenlet>
                                 <screenlet title="${uiLabelMap.FinanceLoanUnderwriting}">
                                     <include-form name="EditLeaseUnderwriting" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                    <section>
+                                        <condition><if-compare field="leaseUnderwriting.statusId" operator="equals" value="LOANUW_IN_REVIEW"/></condition>
+                                        <widgets>
+                                            <container style="button-bar">
+                                                <include-form name="ApproveLeaseUnderwriting" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                                <include-form name="RejectLeaseUnderwriting" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                            </container>
+                                        </widgets>
+                                    </section>
                                 </screenlet>
                                 <section>
                                     <condition>

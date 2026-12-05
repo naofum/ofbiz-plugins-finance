@@ -268,22 +268,20 @@ under the License.
         <field name="comments" title="${uiLabelMap.FinanceComments}"><textarea cols="60" rows="3"/></field>
         <field name="submitButton" title="${uiLabelMap.CommonSave}"
                 use-when="${leaseUnderwriting == null || leaseUnderwriting.statusId == 'LOANUW_IN_REVIEW'}"><submit button-type="button"/></field>
-        <field name="approveUnderwritingLink" title=" " widget-style="buttontext"
-                use-when="${leaseUnderwriting != null &amp;&amp; leaseUnderwriting.statusId == 'LOANUW_IN_REVIEW'}">
-            <hyperlink description="${uiLabelMap.FinanceApproveUnderwriting}" target="setLeaseUnderwritingStatus" link-type="hidden-form" also-hidden="false">
-                <parameter param-name="loanUnderwritingId" from-field="leaseUnderwriting.loanUnderwritingId"/>
-                <parameter param-name="leaseApplicationId"/>
-                <parameter param-name="statusId" value="LOANUW_APPROVED"/>
-            </hyperlink>
-        </field>
-        <field name="rejectUnderwritingLink" title=" " widget-style="buttontext"
-                use-when="${leaseUnderwriting != null &amp;&amp; leaseUnderwriting.statusId == 'LOANUW_IN_REVIEW'}">
-            <hyperlink description="${uiLabelMap.FinanceRejectUnderwriting}" target="setLeaseUnderwritingStatus" link-type="hidden-form" also-hidden="false">
-                <parameter param-name="loanUnderwritingId" from-field="leaseUnderwriting.loanUnderwritingId"/>
-                <parameter param-name="leaseApplicationId"/>
-                <parameter param-name="statusId" value="LOANUW_REJECTED"/>
-            </hyperlink>
-        </field>
+    </form>
+    <!-- Decision of the underwriting: separate forms (a hidden-form link inside the single form above was rendered as a
+         nested form, which merged its fields into the save form and broke both the save and the approval). -->
+    <form name="ApproveLeaseUnderwriting" type="single" target="setLeaseUnderwritingStatus">
+        <field name="loanUnderwritingId"><hidden value="${leaseUnderwriting.loanUnderwritingId}"/></field>
+        <field name="leaseApplicationId"><hidden value="${leaseApplicationId}"/></field>
+        <field name="statusId"><hidden value="LOANUW_APPROVED"/></field>
+        <field name="approveButton" title="${uiLabelMap.FinanceApproveUnderwriting}"><submit button-type="button"/></field>
+    </form>
+    <form name="RejectLeaseUnderwriting" type="single" target="setLeaseUnderwritingStatus">
+        <field name="loanUnderwritingId"><hidden value="${leaseUnderwriting.loanUnderwritingId}"/></field>
+        <field name="leaseApplicationId"><hidden value="${leaseApplicationId}"/></field>
+        <field name="statusId"><hidden value="LOANUW_REJECTED"/></field>
+        <field name="rejectButton" title="${uiLabelMap.FinanceRejectUnderwriting}"><submit button-type="button"/></field>
     </form>
 
     <!-- ============================================================= -->
