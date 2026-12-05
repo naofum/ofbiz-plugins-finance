@@ -789,6 +789,17 @@ under the License.
             <redirect-parameter name="leaseAgreementId"/>
         </response>
     </request-map>
+    <!-- STEP L19f: insurance proceeds of a total loss -->
+    <request-map uri="receiveLeaseInsuranceProceeds">
+        <security https="true" auth="true"/>
+        <event type="service" invoke="receiveLeaseInsuranceProceeds"/>
+        <response name="success" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+        <response name="error" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+    </request-map>
     <!-- STEP L19e: master (fleet) agreements -->
     <request-map uri="FindLeaseMasterAgreement">
         <security https="true" auth="true"/>

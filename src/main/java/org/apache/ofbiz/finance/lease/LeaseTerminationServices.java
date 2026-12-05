@@ -88,6 +88,8 @@ public final class LeaseTerminationServices {
     private static final String RESOURCE = "FinanceUiLabels";
 
     public static final String STATUS_TERMINATED = "LEASEAGR_TERMINATED";
+    public static final String TYPE_EARLY = "LSTT_EARLY";
+    public static final String TYPE_TOTAL_LOSS = "LSTT_TOTAL_LOSS";
     public static final String ITEM_DAMAGES = "LEASE_TERM_DAMAGES";
     public static final String GL_TERM_INCOME = "LEASE_TERM_INCOME";
     public static final String GL_TERM_LOSS = "LEASE_TERM_LOSS";
@@ -126,6 +128,12 @@ public final class LeaseTerminationServices {
     public static boolean isCollectible(GenericValue agreement) {
         String s = agreement.getString("statusId");
         return "LEASEAGR_ACTIVE".equals(s) || STATUS_TERMINATED.equals(s) || LeaseSplitServices.STATUS_SPLIT.equals(s);
+    }
+
+    /** STEP L19f: the termination of the agreement is a total loss (全損). */
+    public static boolean isTotalLoss(Delegator delegator, String leaseAgreementId) throws GenericEntityException {
+        GenericValue t = findTermination(delegator, leaseAgreementId);
+        return t != null && TYPE_TOTAL_LOSS.equals(t.getString("terminationTypeEnumId"));
     }
 
     public static boolean isTerminated(GenericValue agreement) {
@@ -309,6 +317,10 @@ public final class LeaseTerminationServices {
             t.set("leaseAgreementId", leaseAgreementId);
             t.set("terminationDate", terminationDate);
             t.set("reason", context.get("reason"));
+            // STEP L19f: total loss (全損): the assets are lost (disposed at the termination date), no recovery.
+            boolean totalLoss = TYPE_TOTAL_LOSS.equals(context.get("terminationTypeEnumId"));
+            t.set("terminationTypeEnumId", totalLoss ? TYPE_TOTAL_LOSS : TYPE_EARLY);
+            t.set("insurerPartyId", context.get("insurerPartyId"));
             t.set("unbilledInstallmentCount", calc.get("unbilledInstallmentCount"));
             t.set("unbilledLeaseAmount", calc.get("unbilledLeaseAmount"));
             t.set("monthlyDiscountRate", calc.get("monthlyDiscountRate"));
@@ -382,6 +394,27 @@ public final class LeaseTerminationServices {
                     .where("leaseAgreementId", leaseAgreementId, "thruDate", null).queryList()) {
                 check(dispatcher.runSync("endLeaseMaintPlan", UtilMisc.toMap("leaseAgreementId", leaseAgreementId,
                         "maintPlanSeqId", plan.getString("maintPlanSeqId"), "thruDate", nextDay, "userLogin", userLogin)));
+            }
+            if (totalLoss) {
+                // STEP L19f: each leased asset is returned and disposed as a total loss at the termination date
+                // (no proceeds; the residual is settled as a loss; no return settlement hold).
+                for (GenericValue asset : EntityQuery.use(delegator).from("LeaseAgreementAsset")
+                        .where("leaseAgreementId", leaseAgreementId, "assetStatusId", "LSAST_LEASED").orderBy("assetSeqId").queryList()) {
+                    String assetSeqId = asset.getString("assetSeqId");
+                    check(LeaseExpiryServices.returnLeaseAsset(dctx, UtilMisc.toMap("leaseAgreementId", leaseAgreementId,
+                            "assetSeqId", assetSeqId, "returnDate", terminationDate, "comments", "Total loss",
+                            "userLogin", userLogin, "locale", locale)));
+                    GenericValue lost = EntityQuery.use(delegator).from("LeaseAgreementAsset")
+                            .where("leaseAgreementId", leaseAgreementId, "assetSeqId", assetSeqId).queryOne();
+                    if ("Y".equals(lost.getString("chargePendingFlag"))) {
+                        lost.set("chargePendingFlag", null);
+                        lost.store();
+                    }
+                    check(LeaseExpiryServices.disposeLeaseAsset(dctx, UtilMisc.toMap("leaseAgreementId", leaseAgreementId,
+                            "assetSeqId", assetSeqId, "disposalTypeEnumId", LeaseExpiryServices.DISPOSAL_TOTAL_LOSS,
+                            "proceedsAmount", BigDecimal.ZERO, "disposalDate", terminationDate,
+                            "userLogin", userLogin, "locale", locale)));
+                }
             }
             for (GenericValue asset : EntityQuery.use(delegator).from("LeaseAgreementAsset")
                     .where("leaseAgreementId", leaseAgreementId, "assetStatusId", "LSAST_LEASED").queryList()) {

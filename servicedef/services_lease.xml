@@ -643,6 +643,8 @@ under the License.
         <attribute name="terminationDate" type="Timestamp" mode="IN" optional="true"><description>defaults to today</description></attribute>
         <attribute name="reason" type="String" mode="IN" optional="true"/>
         <attribute name="assigneePartyId" type="String" mode="IN" optional="true"><description>assignee of the asset recovery tasks</description></attribute>
+        <attribute name="terminationTypeEnumId" type="String" mode="IN" optional="true"><description>STEP L19f: LSTT_EARLY (default) / LSTT_TOTAL_LOSS (the leased assets are returned and disposed as a total loss at the termination date)</description></attribute>
+        <attribute name="insurerPartyId" type="String" mode="IN" optional="true"><description>STEP L19f: insurer of a total loss</description></attribute>
         <attribute name="damagesAmount" type="BigDecimal" mode="OUT" optional="true"/>
         <attribute name="invoiceId" type="String" mode="OUT" optional="true"/>
         <attribute name="acctgTransId" type="String" mode="OUT" optional="true"/>
@@ -1018,5 +1020,27 @@ under the License.
         <attribute name="billedAmount" type="BigDecimal" mode="OUT" optional="true"/>
         <attribute name="unpaidBilledAmount" type="BigDecimal" mode="OUT" optional="true"/>
         <attribute name="outstandingPrincipal" type="BigDecimal" mode="OUT" optional="true"/>
+    </service>
+
+    <!-- STEP L19f: insurance proceeds of a total loss (SPEC_LEASE.md 21.11) -->
+    <service name="receiveLeaseInsuranceProceeds" engine="java" transaction-timeout="600"
+            location="org.apache.ofbiz.finance.lease.LeaseInsuranceServices" invoke="receiveLeaseInsuranceProceeds" auth="true">
+        <description>Receive the insurance proceeds of a total loss (lease TERMINATED with LSTT_TOTAL_LOSS) from the insurer:
+            applied to the unpaid lease invoices oldest first (damages included); the rest is refunded to the lessee; then the
+            lease is completed when everything is settled. A shortfall stays as the lessee's unpaid damages.</description>
+        <permission-service service-name="financePaymentPermission" main-action="CREATE"/>
+        <attribute name="leaseAgreementId" type="String" mode="IN" optional="false"/>
+        <attribute name="amount" type="BigDecimal" mode="IN" optional="false"/>
+        <attribute name="insurerPartyId" type="String" mode="IN" optional="true"><description>defaults to the insurer of the termination</description></attribute>
+        <attribute name="receiptDate" type="Timestamp" mode="IN" optional="true"/>
+        <attribute name="paymentMethodTypeId" type="String" mode="IN" optional="true"/>
+        <attribute name="refundPaymentMethodTypeId" type="String" mode="IN" optional="true"/>
+        <attribute name="comments" type="String" mode="IN" optional="true"/>
+        <attribute name="leaseInsuranceClaimId" type="String" mode="OUT" optional="true"/>
+        <attribute name="paymentId" type="String" mode="OUT" optional="true"/>
+        <attribute name="appliedAmount" type="BigDecimal" mode="OUT" optional="true"/>
+        <attribute name="refundAmount" type="BigDecimal" mode="OUT" optional="true"/>
+        <attribute name="refundPaymentId" type="String" mode="OUT" optional="true"/>
+        <attribute name="agreementCompleted" type="Boolean" mode="OUT" optional="true"/>
     </service>
 </services>

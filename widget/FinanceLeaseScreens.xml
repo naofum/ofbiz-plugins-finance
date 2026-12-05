@@ -642,6 +642,18 @@ under the License.
                                                 <condition><not><if-empty field="leaseTermination"/></not></condition>
                                                 <widgets>
                                                     <include-form name="ViewLeaseTermination" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                                    <section>
+                                                        <condition><if-compare field="isTotalLoss" operator="equals" value="true" type="Boolean"/></condition>
+                                                        <widgets>
+                                                            <section>
+                                                                <condition><if-compare field="isTerminated" operator="equals" value="true" type="Boolean"/></condition>
+                                                                <widgets>
+                                                                    <include-form name="ReceiveLeaseInsuranceProceeds" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                                                </widgets>
+                                                            </section>
+                                                            <include-grid name="ListLeaseInsuranceClaims" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                                        </widgets>
+                                                    </section>
                                                 </widgets>
                                                 <fail-widgets>
                                                     <section>

@@ -609,6 +609,26 @@ under the License.
         <field name="chargePendingFlag" title="${uiLabelMap.FinanceLeaseChargeHold}"><display/></field>
     </grid>
 
+    <!-- STEP L19f: insurance proceeds of a total loss -->
+    <form name="ReceiveLeaseInsuranceProceeds" type="single" target="receiveLeaseInsuranceProceeds">
+        <field name="leaseAgreementId"><hidden value="${leaseAgreement.leaseAgreementId}"/></field>
+        <field name="insurerPartyId" title="${uiLabelMap.FinanceLeaseInsurer}" tooltip="${uiLabelMap.FinanceLeaseInsurerTooltip}"><lookup target-form-name="LookupPartyName"/></field>
+        <field name="amount" title="${uiLabelMap.FinanceAmount}" required-field="true"><text size="15"/></field>
+        <field name="receiptDate" title="${uiLabelMap.FinanceLeaseReceiptDate}" tooltip="${uiLabelMap.FinanceLeaseDefaultToday}"><date-time type="date"/></field>
+        <field name="comments" title="${uiLabelMap.CommonComments}"><text size="60"/></field>
+        <field name="submitButton" title="${uiLabelMap.FinanceLeaseReceiveInsurance}"><submit button-type="button"/></field>
+    </form>
+
+    <grid name="ListLeaseInsuranceClaims" list-name="insuranceClaims" paginate="false"
+            odd-row-style="alternate-row" header-row-style="header-row-2" default-table-style="basic-table hover-bar">
+        <field name="receiptDate" title="${uiLabelMap.FinanceLeaseReceiptDate}"><display type="date"/></field>
+        <field name="insurerPartyId" title="${uiLabelMap.FinanceLeaseInsurer}"><display/></field>
+        <field name="amount" title="${uiLabelMap.FinanceAmount}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="appliedAmount" title="${uiLabelMap.FinanceLeaseAdvanceApplied}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="refundAmount" title="${uiLabelMap.FinanceLeaseAdvanceRefunded}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="paymentId" title="${uiLabelMap.FinanceLeasePaymentId}"><display/></field>
+        <field name="refundPaymentId" title="${uiLabelMap.FinanceLeaseRefundPaymentId}"><display/></field>
+    </grid>
     <!-- ============================================================= -->
     <!-- STEP L19e: master (fleet) agreements                          -->
     <!-- ============================================================= -->
@@ -1278,12 +1298,23 @@ under the License.
         <field name="terminationDate" title="${uiLabelMap.FinanceLeaseTerminationDate}" tooltip="${uiLabelMap.FinanceLeaseDefaultToday}"><date-time type="date"/></field>
         <field name="reason" title="${uiLabelMap.FinanceLeaseTerminationReason}"><text size="40"/></field>
         <field name="assigneePartyId" title="${uiLabelMap.FinanceLeaseAssignee}"><lookup target-form-name="LookupPartyName"/></field>
+        <field name="terminationTypeEnumId" title="${uiLabelMap.FinanceLeaseTerminationType}" tooltip="${uiLabelMap.FinanceLeaseTerminationTypeTooltip}">
+            <drop-down allow-empty="false">
+                <entity-options entity-name="Enumeration" key-field-name="enumId" description="${description}">
+                    <entity-constraint name="enumTypeId" value="LEASE_TERM_TYPE"/>
+                    <entity-order-by field-name="sequenceId"/>
+                </entity-options>
+            </drop-down>
+        </field>
+        <field name="insurerPartyId" title="${uiLabelMap.FinanceLeaseInsurer}"><lookup target-form-name="LookupPartyName"/></field>
         <field name="submitButton" title="${uiLabelMap.FinanceLeaseTerminate}"><submit button-type="button"/></field>
     </form>
 
     <form name="ViewLeaseTermination" type="single" default-map-name="leaseTermination">
         <field name="terminationDate" title="${uiLabelMap.FinanceLeaseTerminationDate}"><display type="date"/></field>
         <field name="reason" title="${uiLabelMap.FinanceLeaseTerminationReason}"><display/></field>
+        <field name="terminationTypeEnumId" title="${uiLabelMap.FinanceLeaseTerminationType}"><display-entity entity-name="Enumeration" key-field-name="enumId"/></field>
+        <field name="insurerPartyId" title="${uiLabelMap.FinanceLeaseInsurer}"><display/></field>
         <field name="unbilledLeaseAmount" title="${uiLabelMap.FinanceLeaseTerminationUnbilled}"><display type="currency" currency="${currencyUomId}"/></field>
         <field name="discountAmount" title="${uiLabelMap.FinanceLeaseTerminationDiscount}"><display type="currency" currency="${currencyUomId}"/></field>
         <field name="damagesAmount" title="${uiLabelMap.FinanceLeaseTerminationDamages}"><display type="currency" currency="${currencyUomId}"/></field>

@@ -249,3 +249,8 @@ if (ownContract?.parentFinanceContractId) {
     GenericValue masterAgreement = from('LeaseMasterAgreement').where('financeContractId', ownContract.parentFinanceContractId).queryFirst()
     context.leaseMasterAgreementId = masterAgreement?.leaseMasterAgreementId
 }
+
+// STEP L19f: total loss (insurance proceeds).
+context.isTotalLoss = context.leaseTermination?.terminationTypeEnumId == 'LSTT_TOTAL_LOSS'
+context.insuranceClaims = from('LeaseInsuranceClaim').where('leaseAgreementId', leaseAgreement.leaseAgreementId)
+        .orderBy('receiptDate', 'leaseInsuranceClaimId').queryList()

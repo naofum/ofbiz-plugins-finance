@@ -424,4 +424,70 @@ class LeaseVehicleTests extends OFBizTestCase {
         assert excess.agreementCompleted == true                                  // everything settled
         assert from('LeaseAgreement').where('leaseAgreementId', excessId).queryOne().statusId == 'LEASEAGR_COMPLETED'
     }
+
+    // STEP L19f: total loss: the asset is disposed at the termination; insurance proceeds applied, the rest refunded.
+    void testTotalLossInsurance() {
+        GenericValue userLogin = admin()
+        LocalDate start = LocalDate.now().minusMonths(6).withDayOfMonth(1)
+        String agreementId = contractedLease(userLogin, start, 36L)
+        ok(register(agreementId, [vin: 'VIN-TL-' + agreementId, registrationNumber: 'TL ' + agreementId,
+                inspectionFromDate: ts(start.minusDays(2)), inspectionThruDate: ts(start.plusYears(3))], userLogin))
+        ok(accept(agreementId, start, userLogin))
+        ok(dispatcher.runSync('runLeaseMonthlyAccountingBatch', [leaseAgreementId: agreementId, userLogin: userLogin]))
+        ok(dispatcher.runSync('receiveLeasePayment', [leaseAgreementId: agreementId, amount: unpaid(agreementId, userLogin),
+                userLogin: userLogin]))
+        String insurer = 'TEST_INSURER_' + delegator.getNextSeqId('Party')
+        delegator.create('Party', [partyId: insurer, partyTypeId: 'PARTY_GROUP'])
+        delegator.create('PartyGroup', [partyId: insurer, groupName: 'Test insurer'])
+        // Not a total loss yet.
+        assert ServiceUtil.isError(dispatcher.runSync('receiveLeaseInsuranceProceeds', [leaseAgreementId: agreementId,
+                insurerPartyId: insurer, amount: new BigDecimal('1000'), userLogin: userLogin]))
+
+        Map terminated = dispatcher.runSync('terminateLeaseAgreement', [leaseAgreementId: agreementId, reason: 'Accident',
+                terminationTypeEnumId: 'LSTT_TOTAL_LOSS', insurerPartyId: insurer, userLogin: userLogin])
+        ok(terminated)
+        BigDecimal damages = terminated.damagesAmount
+        assert damages.signum() > 0
+        GenericValue termination = from('LeaseTermination').where('leaseAgreementId', agreementId).queryOne()
+        assert termination.terminationTypeEnumId == 'LSTT_TOTAL_LOSS' && termination.insurerPartyId == insurer
+        assert from('LeaseAgreement').where('leaseAgreementId', agreementId).queryOne().statusId == 'LEASEAGR_TERMINATED'
+        GenericValue asset = from('LeaseAgreementAsset').where('leaseAgreementId', agreementId, 'assetSeqId', '00001').queryOne()
+        assert asset.assetStatusId == 'LSAST_DISPOSED'
+        GenericValue settlement = from('LeaseAssetSettlement').where('leaseAgreementId', agreementId, 'assetSeqId', '00001').queryOne()
+        assert settlement.disposalTypeEnumId == 'LEASE_DISP_TOTALLOSS'
+        assert settlement.proceedsAmount.signum() == 0
+        String contractId = from('LeaseAgreement').where('leaseAgreementId', agreementId).queryOne().financeContractId
+        from('FinanceContractWorkEffort').where('financeContractId', contractId).queryList().each { GenericValue link ->
+            String status = from('WorkEffort').where('workEffortId', link.workEffortId).queryOne().currentStatusId
+            assert status != 'CAL_NEEDS_ACTION'                                   // no recovery / disposal left open
+        }
+
+        // Partial proceeds: applied to the damages; the lease stays open.
+        BigDecimal first = damages.divide(new BigDecimal('2'), 2, java.math.RoundingMode.DOWN)
+        Map claim1 = dispatcher.runSync('receiveLeaseInsuranceProceeds', [leaseAgreementId: agreementId, amount: first,
+                userLogin: userLogin])
+        ok(claim1)
+        assert claim1.appliedAmount.compareTo(first) == 0 && claim1.refundAmount.signum() == 0
+        assert claim1.agreementCompleted == false
+        GenericValue payment = from('Payment').where('paymentId', claim1.paymentId).queryOne()
+        assert payment.partyIdFrom == insurer && payment.paymentTypeId == 'CUSTOMER_PAYMENT'
+        BigDecimal open = unpaid(agreementId, userLogin)
+        assert open.compareTo(damages.subtract(first)) == 0
+
+        // Proceeds above the rest: applied, the excess refunded to the lessee, the lease completed.
+        BigDecimal second = open.add(new BigDecimal('25000.00'))
+        Map claim2 = dispatcher.runSync('receiveLeaseInsuranceProceeds', [leaseAgreementId: agreementId, amount: second,
+                userLogin: userLogin])
+        ok(claim2)
+        assert claim2.appliedAmount.compareTo(open) == 0
+        assert claim2.refundAmount.compareTo(new BigDecimal('25000.00')) == 0
+        GenericValue refund = from('Payment').where('paymentId', claim2.refundPaymentId).queryOne()
+        assert refund.paymentTypeId == 'CUSTOMER_REFUND' && refund.statusId == 'PMNT_SENT'
+        assert refund.partyIdTo == from('LeaseAgreement').where('leaseAgreementId', agreementId).queryOne().lesseePartyId
+        assert paymentEntrySums(claim2.refundPaymentId).findAll { it.key.endsWith(':D') }.values().sum()
+                .compareTo(new BigDecimal('25000.00')) == 0
+        assert claim2.agreementCompleted == true
+        assert from('LeaseAgreement').where('leaseAgreementId', agreementId).queryOne().statusId == 'LEASEAGR_COMPLETED'
+        assert from('LeaseInsuranceClaim').where('leaseAgreementId', agreementId).queryCount() == 2
+    }
 }

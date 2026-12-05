@@ -3081,4 +3081,32 @@ under the License.
         <value xml:lang="en">Not a lease product: ${productId}</value>
         <value xml:lang="ja">リース商品ではありません: ${productId}</value>
     </property>
+    <property key="FinanceLeaseTerminationType">
+        <value xml:lang="en">Termination type</value>
+        <value xml:lang="ja">解約の種類</value>
+    </property>
+    <property key="FinanceLeaseTerminationTypeTooltip">
+        <value xml:lang="en">Total loss: the assets are disposed as lost at the termination date (no recovery)</value>
+        <value xml:lang="ja">全損：物件は解約日に滅失として処分します（引揚げなし）</value>
+    </property>
+    <property key="FinanceLeaseInsurer">
+        <value xml:lang="en">Insurer</value>
+        <value xml:lang="ja">保険会社</value>
+    </property>
+    <property key="FinanceLeaseInsurerTooltip">
+        <value xml:lang="en">Empty = the insurer of the termination</value>
+        <value xml:lang="ja">空欄は解約のときの保険会社</value>
+    </property>
+    <property key="FinanceLeaseReceiveInsurance">
+        <value xml:lang="en">Receive the insurance proceeds</value>
+        <value xml:lang="ja">保険金を受け取る</value>
+    </property>
+    <property key="FinanceLeaseInsuranceRequiresTotalLoss">
+        <value xml:lang="en">Insurance proceeds can be received only for a lease terminated by a total loss: ${leaseAgreementId}</value>
+        <value xml:lang="ja">保険金は全損で解約したリースでだけ受け取れます: ${leaseAgreementId}</value>
+    </property>
+    <property key="FinanceLeaseInsurerRequired">
+        <value xml:lang="en">The insurer is required: ${insurerPartyId}</value>
+        <value xml:lang="ja">保険会社が必要です: ${insurerPartyId}</value>
+    </property>
 </resource>

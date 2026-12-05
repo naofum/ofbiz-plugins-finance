@@ -1256,6 +1256,8 @@ under the License.
         <field name="currencyUomId" type="id"></field>
         <field name="createdByUserLogin" type="id-vlong"></field>
         <field name="createdDate" type="date-time"></field>
+        <field name="terminationTypeEnumId" type="id"><description>STEP L19f: LEASE_TERM_TYPE: LSTT_EARLY (early termination; empty = early) / LSTT_TOTAL_LOSS (total loss: the assets are disposed at the termination date)</description></field>
+        <field name="insurerPartyId" type="id"><description>STEP L19f: insurer paying the insurance proceeds of a total loss</description></field>
         <prim-key field="leaseAgreementId"/>
         <relation type="one" fk-name="LEASETRM_AGR" rel-entity-name="LeaseAgreement">
             <key-map field-name="leaseAgreementId"/>
@@ -1587,5 +1589,40 @@ under the License.
         <relation type="one-nofk" title="MasterType" rel-entity-name="Enumeration">
             <key-map field-name="masterTypeEnumId" rel-field-name="enumId"/>
         </relation>
+    </entity>
+    <!-- ========================================================= -->
+    <!-- STEP L19f: insurance proceeds of a total loss. Received   -->
+    <!-- from the insurer (core CUSTOMER_PAYMENT), applied to the  -->
+    <!-- unpaid lease invoices oldest first (damages included);    -->
+    <!-- the rest is refunded to the lessee (CUSTOMER_REFUND).     -->
+    <!-- ========================================================= -->
+    <entity entity-name="LeaseInsuranceClaim" package-name="org.apache.ofbiz.finance.lease"
+            title="Insurance proceeds of a lease total loss">
+        <field name="leaseInsuranceClaimId" type="id"><description>primary sequenced ID</description></field>
+        <field name="leaseAgreementId" type="id"></field>
+        <field name="insurerPartyId" type="id"></field>
+        <field name="receiptDate" type="date-time"></field>
+        <field name="amount" type="currency-amount"></field>
+        <field name="currencyUomId" type="id"></field>
+        <field name="paymentId" type="id"><description>core payment received from the insurer</description></field>
+        <field name="appliedAmount" type="currency-amount"><description>applied to the unpaid lease invoices</description></field>
+        <field name="refundAmount" type="currency-amount"><description>paid to the lessee</description></field>
+        <field name="refundPaymentId" type="id"></field>
+        <field name="comments" type="comment"></field>
+        <field name="createdByUserLogin" type="id-vlong"></field>
+        <field name="createdDate" type="date-time"></field>
+        <prim-key field="leaseInsuranceClaimId"/>
+        <relation type="one" fk-name="LEASEINS_AGR" rel-entity-name="LeaseAgreement">
+            <key-map field-name="leaseAgreementId"/>
+        </relation>
+        <relation type="one" fk-name="LEASEINS_PARTY" title="Insurer" rel-entity-name="Party">
+            <key-map field-name="insurerPartyId" rel-field-name="partyId"/>
+        </relation>
+        <relation type="one" fk-name="LEASEINS_PAY" rel-entity-name="Payment">
+            <key-map field-name="paymentId"/>
+        </relation>
+        <index name="LEASEINS_AGR_IDX">
+            <index-field name="leaseAgreementId"/>
+        </index>
     </entity>
 </entitymodel>

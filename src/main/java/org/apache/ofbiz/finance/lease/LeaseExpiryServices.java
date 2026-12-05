@@ -78,6 +78,7 @@ public final class LeaseExpiryServices {
     public static final String ASSET_DISPOSED = "LSAST_DISPOSED";
     public static final String DISPOSAL_SALE = "LEASE_DISP_SALE";
     public static final String DISPOSAL_SCRAP = "LEASE_DISP_SCRAP";
+    public static final String DISPOSAL_TOTAL_LOSS = "LEASE_DISP_TOTALLOSS";
     public static final String GL_DISPOSAL_RECV = "LEASE_DISPOSAL_RECV";
     public static final String GL_DISPOSAL_GAIN = "LEASE_DISPOSAL_GAIN";
     public static final String GL_DISPOSAL_LOSS = "LEASE_DISPOSAL_LOSS";
@@ -572,10 +573,12 @@ public final class LeaseExpiryServices {
             if (agreement == null) {
                 return error("FinanceRecordNotFound", UtilMisc.toMap("entityName", "LeaseAgreement", "id", leaseAgreementId), locale);
             }
-            if (!DISPOSAL_SALE.equals(disposalType) && !DISPOSAL_SCRAP.equals(disposalType)) {
+            if (!DISPOSAL_SALE.equals(disposalType) && !DISPOSAL_SCRAP.equals(disposalType)
+                    && !DISPOSAL_TOTAL_LOSS.equals(disposalType)) {
                 return error("FinanceLeaseEnumInvalid", UtilMisc.toMap("field", "disposalTypeEnumId", "value", disposalType), locale);
             }
-            if (proceeds.signum() < 0 || (DISPOSAL_SCRAP.equals(disposalType) && proceeds.signum() != 0)) {
+            if (proceeds.signum() < 0 || ((DISPOSAL_SCRAP.equals(disposalType) || DISPOSAL_TOTAL_LOSS.equals(disposalType))
+                    && proceeds.signum() != 0)) {
                 return error("FinanceLeaseDisposalProceedsInvalid", UtilMisc.toMap("proceedsAmount", proceeds), locale);
             }
             GenericValue asset = EntityQuery.use(delegator).from("LeaseAgreementAsset")

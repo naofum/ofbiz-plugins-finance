@@ -389,4 +389,9 @@ under the License.
     <StatusItem description="Active" sequenceId="01" statusCode="ACTIVE" statusId="LSMA_ACTIVE" statusTypeId="LEASE_MASTER_STATUS"/>
     <StatusItem description="Closed (no new individual leases)" sequenceId="02" statusCode="CLOSED" statusId="LSMA_CLOSED" statusTypeId="LEASE_MASTER_STATUS"/>
     <StatusValidChange statusId="LSMA_ACTIVE" statusIdTo="LSMA_CLOSED" transitionName="Close"/>
+    <!-- STEP L19f: total loss with insurance proceeds (SPEC_LEASE.md 21.11). -->
+    <EnumerationType description="Lease termination type" enumTypeId="LEASE_TERM_TYPE" hasTable="N"/>
+    <Enumeration description="Early termination (中途解約)" enumCode="EARLY" enumId="LSTT_EARLY" sequenceId="01" enumTypeId="LEASE_TERM_TYPE"/>
+    <Enumeration description="Total loss (全損)" enumCode="TOTAL_LOSS" enumId="LSTT_TOTAL_LOSS" sequenceId="02" enumTypeId="LEASE_TERM_TYPE"/>
+    <Enumeration description="Total loss (全損・滅失)" enumCode="TOTAL_LOSS" enumId="LEASE_DISP_TOTALLOSS" sequenceId="03" enumTypeId="LEASE_DISPOSAL_TYPE"/>
 </entity-engine-xml>
