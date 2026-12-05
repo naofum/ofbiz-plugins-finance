@@ -23,6 +23,7 @@ import java.sql.Timestamp
 import java.time.LocalDate
 import org.apache.ofbiz.entity.GenericValue
 import org.apache.ofbiz.finance.lease.LeaseVehicleServices
+import org.apache.ofbiz.finance.lease.LeasePublicChargeServices
 import org.apache.ofbiz.service.ServiceUtil
 import org.apache.ofbiz.service.testtools.OFBizTestCase
 
@@ -53,7 +54,8 @@ class LeaseVehicleTests extends OFBizTestCase {
     }
 
     /** New lessee with a contracted lease of one asset, purchased; returns the agreement id. */
-    private String contractedLease(GenericValue userLogin, LocalDate start, long termMonths, String fixedAssetTypeId = 'VEHICLE') {
+    private String contractedLease(GenericValue userLogin, LocalDate start, long termMonths, String fixedAssetTypeId = 'VEHICLE',
+            List components = null) {
         String lessee = 'TEST_LSVEH_' + delegator.getNextSeqId('Party')
         delegator.create('Party', [partyId: lessee, partyTypeId: 'PARTY_GROUP'])
         delegator.create('PartyGroup', [partyId: lessee, groupName: 'Vehicle lease test lessee'])
@@ -72,7 +74,8 @@ class LeaseVehicleTests extends OFBizTestCase {
                 statusId: 'LOANUW_APPROVED', userLogin: userLogin]))
         ok(dispatcher.runSync('setLeaseApplicationStatus', [leaseApplicationId: appId, statusId: 'LEASEAPP_APPROVED', userLogin: userLogin]))
         Map quote = dispatcher.runSync('createLeaseQuote', [leaseApplicationId: appId, termMonths: termMonths,
-                leaseStartDate: ts(start), calcInterestRate: new BigDecimal('0.030000'), userLogin: userLogin])
+                leaseStartDate: ts(start), calcInterestRate: new BigDecimal('0.030000'), userLogin: userLogin]
+                + (components == null ? [:] : [components: components]))
         ok(quote)
         ['LEASEQT_PRESENTED', 'LEASEQT_ACCEPTED'].each { String s ->
             ok(dispatcher.runSync('setLeaseQuoteStatus', [leaseQuoteId: quote.leaseQuoteId, statusId: s, userLogin: userLogin]))
@@ -231,5 +234,77 @@ class LeaseVehicleTests extends OFBizTestCase {
         ok(batch)
         assert batch.createdCount == 0L
         assert inspectionTasks(agreementId).isEmpty()
+    }
+
+    // STEP L19c: default consumption tax class of the statutory cost / insurance components.
+    void testComponentDefaultTaxClass() {
+        GenericValue userLogin = admin()
+        String agreementId = contractedLease(userLogin, LocalDate.of(2026, 4, 1), 36L, 'VEHICLE', [
+                [componentTypeEnumId: 'LSCMP_AUTO_TAX', monthlyAmount: new BigDecimal('2500')],
+                [componentTypeEnumId: 'LSCMP_WEIGHT_TAX', monthlyAmount: new BigDecimal('1000')],
+                [componentTypeEnumId: 'LSCMP_CALI', monthlyAmount: new BigDecimal('600')],
+                [componentTypeEnumId: 'LSCMP_INSURANCE', monthlyAmount: new BigDecimal('4000')],
+                [componentTypeEnumId: 'LSCMP_WEIGHT_TAX', monthlyAmount: new BigDecimal('100'), taxClassEnumId: 'LSTAX_TAXABLE']])
+        String quoteId = from('LeaseAgreement').where('leaseAgreementId', agreementId).queryOne().leaseQuoteId
+        Map<String, String> classes = [:]
+        from('LeaseQuoteComponent').where('leaseQuoteId', quoteId).orderBy('componentSeqId').queryList().each { GenericValue c ->
+            classes[c.componentSeqId] = c.taxClassEnumId
+        }
+        assert classes == ['00001': 'LSTAX_TAXABLE', '00002': 'LSTAX_NONTAX', '00003': 'LSTAX_NONTAX',
+                           '00004': 'LSTAX_TAXABLE', '00005': 'LSTAX_TAXABLE']
+        // Out of scope: no consumption tax on the rows.
+        from('LeasePaymentScheduleComp').where('leaseQuoteId', quoteId, 'componentSeqId', '00002').queryList().each { GenericValue r ->
+            assert (r.taxAmount ?: BigDecimal.ZERO).signum() == 0
+        }
+        assert from('LeasePaymentScheduleComp').where('leaseQuoteId', quoteId, 'componentSeqId', '00001').queryList()
+                .every { (it.taxAmount ?: BigDecimal.ZERO).signum() > 0 }
+    }
+
+    // STEP L19c: the weight tax is paid at each inspection for the certificate years (not declared yearly).
+    void testWeightTaxAtInspection() {
+        GenericValue userLogin = admin()
+        LocalDate start = LocalDate.of(2026, 4, 1)
+        String agreementId = contractedLease(userLogin, start, 48L)
+        ok(register(agreementId, [vin: 'VIN-WT-1', registrationNumber: 'Shinagawa 500 d 11-22',
+                inspectionFromDate: ts(start.minusDays(2)), inspectionThruDate: ts(LocalDate.of(2027, 3, 31))], userLogin))
+        ok(accept(agreementId, start, userLogin))
+        ok(dispatcher.runSync('setLeaseAssetPublicChargeAttributes', [leaseAgreementId: agreementId, assetSeqId: '00001',
+                publicChargeTypeId: 'LSPC_WEIGHT_TAX', rateClassCode: 'PASS_W1500', userLogin: userLogin]))
+        String fixedAssetId = fixedAssetOf(agreementId)
+
+        // Not part of the yearly declaration any more.
+        Map gen = dispatcher.runSync('generateLeasePublicChargeDeclarations', [taxYear: 2027L,
+                publicChargeTypeId: 'LSPC_WEIGHT_TAX', userLogin: userLogin])
+        ok(gen)
+        assert gen.createdCount == 0L
+        assert LeasePublicChargeServices.certificateYears(ts(LocalDate.of(2027, 3, 20)), ts(LocalDate.of(2029, 3, 31))) == 2
+
+        // Inspection: 2 years x 12,300 = 24,600, booked at once.
+        Map rec = dispatcher.runSync('recordLeaseVehicleInspection', [leaseAgreementId: agreementId, assetSeqId: '00001',
+                inspectionDate: ts(LocalDate.of(2027, 3, 20)), inspectionThruDate: ts(LocalDate.of(2029, 3, 31)), userLogin: userLogin])
+        ok(rec)
+        assert rec.leasePublicChargeDeclIds.size() == 1
+        GenericValue decl = from('LeasePublicChargeDecl').where('leasePublicChargeDeclId', rec.leasePublicChargeDeclIds[0]).queryOne()
+        assert decl.publicChargeTypeId == 'LSPC_WEIGHT_TAX' && decl.jurisdictionGeoId == 'JPN' && decl.taxYear == 2027L
+        assert decl.taxAmount.compareTo(new BigDecimal('24600')) == 0
+        assert decl.statusId == 'LEASE_PCHG_PAID'
+        GenericValue line = from('LeasePublicChargeDeclAsset').where('leasePublicChargeDeclId', decl.leasePublicChargeDeclId,
+                'fixedAssetId', fixedAssetId).queryOne()
+        assert line.rateClassCode == 'PASS_W1500' && line.unitAmount.compareTo(new BigDecimal('12300')) == 0
+        GenericValue payment = from('LeasePublicChargePayment').where('leasePublicChargeDeclId', decl.leasePublicChargeDeclId).queryOne()
+        assert payment.paymentDate == ts(LocalDate.of(2027, 3, 20))
+        BigDecimal debit = from('AcctgTransEntry').where('acctgTransId', payment.acctgTransId, 'glAccountId', '601500',
+                'debitCreditFlag', 'D').queryList().inject(BigDecimal.ZERO) { a, e -> a.add(e.amount) }
+        assert debit.compareTo(new BigDecimal('24600')) == 0
+
+        // Next inspection with the amount actually paid, declared only (paid later).
+        Map next = dispatcher.runSync('recordLeaseVehicleInspection', [leaseAgreementId: agreementId, assetSeqId: '00001',
+                inspectionDate: ts(LocalDate.of(2029, 3, 18)), inspectionThruDate: ts(LocalDate.of(2031, 3, 31)),
+                weightTaxAmount: new BigDecimal('16400'), payWeightTax: 'N', userLogin: userLogin])
+        ok(next)
+        GenericValue decl2 = from('LeasePublicChargeDecl').where('leasePublicChargeDeclId', next.leasePublicChargeDeclIds[0]).queryOne()
+        assert decl2.taxAmount.compareTo(new BigDecimal('16400')) == 0 && decl2.statusId == 'LEASE_PCHG_GENERATED'
+        ok(dispatcher.runSync('recordLeasePublicChargePayment', [leasePublicChargeDeclId: decl2.leasePublicChargeDeclId,
+                userLogin: userLogin]))
     }
 }

@@ -868,7 +868,10 @@ under the License.
         <attribute name="registrationNumber" type="String" mode="IN" optional="true"/>
         <attribute name="govAgencyPartyId" type="String" mode="IN" optional="true"/>
         <attribute name="meterValue" type="BigDecimal" mode="IN" optional="true"><description>odometer (km)</description></attribute>
+        <attribute name="weightTaxAmount" type="BigDecimal" mode="IN" optional="true"><description>STEP L19c: weight tax paid at the inspection; empty = annual amount of the rate class x certificate years</description></attribute>
+        <attribute name="payWeightTax" type="String" mode="IN" optional="true"><description>STEP L19c: N = only declare (pay later with recordLeasePublicChargePayment); default Y = Dr expense / Cr payable on the inspection date</description></attribute>
         <attribute name="workEffortId" type="String" mode="OUT" optional="true"><description>completed inspection task</description></attribute>
+        <attribute name="leasePublicChargeDeclIds" type="List" mode="OUT" optional="true"><description>STEP L19c: declarations of the inspection-time charges (weight tax)</description></attribute>
     </service>
     <service name="recordLeaseAssetMeter" engine="java"
             location="org.apache.ofbiz.finance.lease.LeaseVehicleServices" invoke="recordLeaseAssetMeter" auth="true">

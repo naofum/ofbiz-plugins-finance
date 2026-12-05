@@ -360,6 +360,11 @@ public final class LeaseVehicleServices {
             if (err != null) {
                 return err;
             }
+            // STEP L19c: charges paid at the inspection for the new certificate period (weight tax).
+            List<String> declIds = LeasePublicChargeServices.declareInspectionCharges(dctx, agreement, asset,
+                    UtilDateTime.getDayStart(inspectionDate), UtilDateTime.getDayStart((Timestamp) context.get("inspectionThruDate")),
+                    (BigDecimal) context.get("weightTaxAmount"), !"N".equals(context.get("payWeightTax")),
+                    UtilDateTime.getDayStart(inspectionDate), userLogin);
             String workEffortId = null;
             if (previous != null && previous.getTimestamp("thruDate") != null) {
                 workEffortId = FinanceWorkEffortHelper.completeTask(delegator, dispatcher, agreement.getString("financeContractId"),
@@ -374,6 +379,7 @@ public final class LeaseVehicleServices {
             }
             Map<String, Object> result = ServiceUtil.returnSuccess();
             result.put("workEffortId", workEffortId);
+            result.put("leasePublicChargeDeclIds", declIds);
             return result;
         } catch (GenericEntityException | GenericServiceException e) {
             Debug.logError(e, MODULE);

@@ -721,6 +721,7 @@ under the License.
         <field name="expenseGlAccountTypeId" type="id"><description>GL account type debited by the payment (租税公課)</description></field>
         <field name="payableGlAccountTypeId" type="id"><description>GL account type credited by the payment (未払租税公課)</description></field>
         <field name="appliesToUnmapped" type="indicator"><description>Y: applies to asset types with no LeasePublicChargeAssetType row (general depreciable assets)</description></field>
+        <field name="assessmentEventEnumId" type="id"><description>STEP L19c: LEASE_PCHG_EVENT: LSPC_EVT_ANNUAL (yearly declaration on the assessment date; empty = annual) / LSPC_EVT_INSPECT (paid at each vehicle inspection for the certificate period, e.g. weight tax)</description></field>
         <field name="sequenceNum" type="numeric"></field>
         <prim-key field="publicChargeTypeId"/>
         <relation type="one" fk-name="LEASEPCT_CALC" title="CalcMethod" rel-entity-name="Enumeration">
@@ -1031,6 +1032,7 @@ under the License.
         <field name="componentTypeEnumId" type="id"><description>LEASE_COMPONENT_TYPE</description></field>
         <field name="glAccountTypeId" type="id"><description>GL account type credited when the component is separate (区分)</description></field>
         <field name="separateRequired" type="indicator"><description>Y: the component must be separate (LSCMP_REV_INCLUDED is rejected)</description></field>
+        <field name="defaultTaxClassEnumId" type="id"><description>STEP L19c: LEASE_TAX_CLASS used when the quote gives none (e.g. weight tax / compulsory insurance = LSTAX_NONTAX as a pass-through); empty = LSTAX_TAXABLE</description></field>
         <prim-key field="componentTypeEnumId"/>
         <relation type="one" fk-name="LEASECRA_TYPE" rel-entity-name="Enumeration">
             <key-map field-name="componentTypeEnumId" rel-field-name="enumId"/>

@@ -47,6 +47,7 @@ Apache OFBiz 上に構築する独立ファイナンスモジュール（`plugin
 | L15d | 物件分割・契約分割（20 章） | 完了（tests=217 / errors=0 / failures=0） |
 | L19a | 自動車リース：車両の識別と車検・点検（21 章） | 完了（tests=460 / errors=0 / failures=0） |
 | L19b | 都度請求（汎用。21.7） | 完了（tests=468 / errors=0 / failures=0） |
+| L19c | 法定費用と保険（21.8） | 完了（tests=470 / errors=0 / failures=0） |
 
 前提：STEP L0（共通層の切り出し、`SPEC_COMMON.md`）の完了後に着手する。
 
@@ -1847,6 +1848,50 @@ L19 は 6 つの STEP に分けて進める（2026-12-04 決定）。
 - **立替金の計上**：反則金・実費を貸手が支払ったとき、立替金（129500）を借方にするのは仕入請求書・支払の側で行う（本 STEP は借手への請求だけ）。
 - **demo**：都度請求は core の請求書と仕訳が必要なため、状態のスナップショットの demo には入れていない。画面から請求して確かめる。
 - **損害金**：L14 の損害金は今の作りのまま。都度請求に寄せるかは後で決める。
+### 21.8 STEP L19c — 法定費用と保険
+
+> **状態：完了**（2026-12-05。tests=470 / errors=0 / failures=0）。
+
+**決定事項（2026-12-04）**：構成要素の種類ごとに消費税の区分の既定を持ち、見積で変えられる。既定は自動車税＝課税、重量税・自賠責＝不課税（法定費用の立替）、任意保険＝課税（税理士の確認が必要）。重量税は車検ごとに納付する。
+
+**構成要素の消費税の既定**
+
+| 種類 | 既定 |
+|------|------|
+| `LSCMP_AUTO_TAX` 自動車税相当額 | 課税（`LSTAX_TAXABLE`） |
+| `LSCMP_WEIGHT_TAX` 自動車重量税相当額 | 不課税（`LSTAX_NONTAX`） |
+| `LSCMP_CALI` 自賠責保険料相当額（新規） | 不課税 |
+| `LSCMP_INSURANCE` 保険料（任意保険） | 課税 |
+| ほか | 課税（今までどおり） |
+
+- 既定は構成要素の種類の設定（`LeaseComponentRevenueAccount.defaultTaxClassEnumId`、列を追加）に持つ（`LeaseComponentSettings.defaultTaxClass`）。見積（`createLeaseQuote` の `components`）で `taxClassEnumId` を渡せば、その区分を使う。
+- 既存の見積・契約は変えない（新しい見積から適用）。
+- 収益の科目は今のまま（区分なら構成要素の種類の収益科目、なければ 403800）。
+
+**重量税の車検ごとの納付**
+
+- 公租公課の税目に、課税のきっかけ（`LeasePublicChargeType.assessmentEventEnumId`、`LEASE_PCHG_EVENT`：`LSPC_EVT_ANNUAL` 毎年・既定／`LSPC_EVT_INSPECT` 車検ごと）を追加した。重量税（`LSPC_WEIGHT_TAX`）は車検ごと。
+- 毎年の申告（`generateLeasePublicChargeDeclarations`）は、車検ごとの税目を作らない（L10b では年額換算で 4/1 に申告していた）。
+- 車検の記録（`recordLeaseVehicleInspection`）で、車検ごとの税目の申告を物件 1 件で作る（`LeasePublicChargeServices.declareInspectionCharges`）。税額＝物件の税額区分（`LeaseAssetPublicCharge.rateClassCode`）の年額 × 新しい車検証の年数（交付日〜満了日、端数 6 か月以上を 1 年）× 数量 × 所有持分。実際に納付した額を `weightTaxAmount` で渡すと、その額を使う。税額区分も金額もなければ作らない。
+- 既定で車検日に納付を記録する（借 租税公課 601500 ／ 貸 未払公租公課 224600、今の `recordLeasePublicChargePayment`）。`payWeightTax=N` なら申告だけ作り、後で納付を記録する。
+- 見積の重量税相当額（L10b の見込み額）は、今までどおり年額 / 12 で月額に配分する。
+
+**テスト（`LeaseVehicleTests` に 2 件追加）**
+
+| テスト | 確認すること |
+|--------|--------------|
+| `testComponentDefaultTaxClass` | 自動車税・任意保険＝課税、重量税・自賠責＝不課税（回ごとの消費税 0）、見積で課税に変えられる |
+| `testWeightTaxAtInspection` | 毎年の申告では重量税を作らない、車検証の年数（2 年）、車検の記録で 2 年 × 12,300 の申告と納付（601500 借方）、実際の額での申告と後からの納付 |
+
+**検証**：XML の整形式 OK、`compileJava compileGroovy` 成功、seed 投入成功（`LEASE_COMPONENT_REVENUE_ACCT` と `LEASE_PUBLIC_CHARGE_TYPE` に列を追加）、全体テスト tests=470 / errors=0 / failures=0（18 分）、demo 投入成功。画面は未確認。
+
+**要確認・制約**
+
+- **消費税の区分**：既定は例示。税理士の確認が必要。
+- **立替の会計**：不課税の構成要素も、今は構成要素の収益科目に計上する（預り金・立替金の扱いにはしていない）。本格的に立替として扱う場合は科目の見直しが必要。
+- **自賠責・車検の費用**：車検のときに支払う自賠責保険料・車検の費用は、保守の実績（L11）か仕入請求書で計上する（本 STEP では費用の記録を追加していない）。
+- **新車の登録時の重量税**：購入時の重量税は取得価額または販売店の請求に含まれる前提で、車検ごとの申告の対象外。
+- **年額の例示**：重量税・自動車税の年額は L10b と同じく例示。
 ---
 ## STEP L22-C — 開始時投資額モード（2026-11-04）
 

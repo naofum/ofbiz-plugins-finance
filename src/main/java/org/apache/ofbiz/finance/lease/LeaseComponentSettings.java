@@ -56,4 +56,14 @@ public final class LeaseComponentSettings {
         GenericValue row = row(delegator, componentTypeEnumId);
         return row != null && "Y".equals(row.getString("separateRequired"));
     }
+
+    /**
+     * STEP L19c: consumption tax class used when the quote gives none (e.g. weight tax / compulsory
+     * insurance = out of scope as a pass-through); default taxable.
+     */
+    public static String defaultTaxClass(Delegator delegator, String componentTypeEnumId) throws GenericEntityException {
+        GenericValue row = row(delegator, componentTypeEnumId);
+        return row != null && UtilValidate.isNotEmpty(row.getString("defaultTaxClassEnumId"))
+                ? row.getString("defaultTaxClassEnumId") : LeaseComponentCalculator.TAX_TAXABLE;
+    }
 }

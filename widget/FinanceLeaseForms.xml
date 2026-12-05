@@ -676,6 +676,7 @@ under the License.
         <field name="inspectionDate" title="${uiLabelMap.FinanceLeaseVehicleInspectionDate}" tooltip="${uiLabelMap.FinanceLeaseDefaultToday}"><date-time type="date"/></field>
         <field name="inspectionThruDate" title="${uiLabelMap.FinanceLeaseVehicleCertThru}" required-field="true"><date-time type="date"/></field>
         <field name="meterValue" title="${uiLabelMap.FinanceLeaseVehicleOdometer}"><text size="12"/></field>
+        <field name="weightTaxAmount" title="${uiLabelMap.FinanceLeaseVehicleWeightTax}" tooltip="${uiLabelMap.FinanceLeaseVehicleWeightTaxTooltip}"><text size="12"/></field>
         <field name="submitButton" title="${uiLabelMap.FinanceLeaseVehicleRecordInspection}"><submit button-type="button"/></field>
     </form>
 

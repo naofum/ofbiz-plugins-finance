@@ -2949,4 +2949,12 @@ under the License.
         <value xml:lang="en">Lease ${leaseAgreementId} has a returned asset waiting for its charges (release the hold)</value>
         <value xml:lang="ja">リース契約 ${leaseAgreementId} に精算待ちの物件があります（精算待ちを解除してください）</value>
     </property>
+    <property key="FinanceLeaseVehicleWeightTax">
+        <value xml:lang="en">Weight tax paid</value>
+        <value xml:lang="ja">納付した重量税</value>
+    </property>
+    <property key="FinanceLeaseVehicleWeightTaxTooltip">
+        <value xml:lang="en">Empty = annual amount of the rate class x years of the new certificate (booked as public charge expense)</value>
+        <value xml:lang="ja">空欄は税額区分の年額 × 新しい車検証の年数（公租公課の費用として計上）</value>
+    </property>
 </resource>

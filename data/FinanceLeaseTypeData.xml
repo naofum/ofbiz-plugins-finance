@@ -216,7 +216,7 @@ under the License.
     <LeasePublicChargeType publicChargeTypeId="LSPC_WEIGHT_TAX" description="Motor vehicle weight tax (自動車重量税、年額換算)"
             calcMethodEnumId="LSPC_CALC_UNIT" jurisdictionLevelEnumId="LSPC_JUR_FIXED" jurisdictionGeoId="JPN" assessmentMonth="4" assessmentDay="1"
             componentTypeEnumId="LSCMP_WEIGHT_TAX" expenseGlAccountTypeId="LEASE_PCHG_EXPENSE" payableGlAccountTypeId="LEASE_PCHG_PAYABLE"
-            appliesToUnmapped="N" sequenceNum="3"/>
+            appliesToUnmapped="N" sequenceNum="3" assessmentEventEnumId="LSPC_EVT_INSPECT"/>
 
     <!-- Asset types: vehicles pay the vehicle taxes instead of the depreciable asset tax;
          vessels pay the depreciable asset tax with a special taxable-base ratio (example 1/2, 要確認). -->
@@ -358,4 +358,16 @@ under the License.
     <StatusValidChange statusId="LSCHG_BILLED" statusIdTo="LSCHG_CANCELLED" transitionName="Cancel"/>
     <InvoiceItemType description="Lease ad-hoc charge (都度請求)" hasTable="N" invoiceItemTypeId="LEASE_CHARGE"/>
     <InvoiceItemTypeMap invoiceTypeId="SALES_INVOICE" invoiceItemMapKey="LEASE_CHARGE" invoiceItemTypeId="LEASE_CHARGE"/>
+    <!-- STEP L19c: statutory costs and insurance of an auto lease (SPEC_LEASE.md 21.8).
+         Default consumption tax class of the components (changeable in the quote; to be confirmed
+         by a tax accountant): automobile tax / voluntary insurance = taxable (part of the lease payment),
+         weight tax / compulsory insurance = out of scope (pass-through of the statutory cost). -->
+    <Enumeration description="Compulsory automobile liability insurance (自賠責保険料相当額)" enumCode="CALI" enumId="LSCMP_CALI" sequenceId="07" enumTypeId="LEASE_COMPONENT_TYPE"/>
+    <LeaseComponentRevenueAccount componentTypeEnumId="LSCMP_AUTO_TAX" defaultTaxClassEnumId="LSTAX_TAXABLE"/>
+    <LeaseComponentRevenueAccount componentTypeEnumId="LSCMP_WEIGHT_TAX" defaultTaxClassEnumId="LSTAX_NONTAX"/>
+    <LeaseComponentRevenueAccount componentTypeEnumId="LSCMP_CALI" defaultTaxClassEnumId="LSTAX_NONTAX"/>
+    <LeaseComponentRevenueAccount componentTypeEnumId="LSCMP_INSURANCE" defaultTaxClassEnumId="LSTAX_TAXABLE"/>
+    <EnumerationType description="Lease public charge assessment event" enumTypeId="LEASE_PCHG_EVENT" hasTable="N"/>
+    <Enumeration description="Annual declaration (毎年の申告)" enumCode="ANNUAL" enumId="LSPC_EVT_ANNUAL" sequenceId="01" enumTypeId="LEASE_PCHG_EVENT"/>
+    <Enumeration description="At each vehicle inspection (車検ごと)" enumCode="INSPECT" enumId="LSPC_EVT_INSPECT" sequenceId="02" enumTypeId="LEASE_PCHG_EVENT"/>
 </entity-engine-xml>

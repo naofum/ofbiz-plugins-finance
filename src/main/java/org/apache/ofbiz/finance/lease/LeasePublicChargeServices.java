@@ -83,6 +83,7 @@ public final class LeasePublicChargeServices {
     public static final String JUR_MUNICIPALITY = "LSPC_JUR_MUNI";
     public static final String JUR_PREFECTURE = "LSPC_JUR_PREF";
     public static final String JUR_FIXED = "LSPC_JUR_FIXED";
+    public static final String EVENT_INSPECT = "LSPC_EVT_INSPECT";
 
     private static final int MAX_TYPE_DEPTH = 20;
 
@@ -461,6 +462,9 @@ public final class LeasePublicChargeServices {
             } else {
                 types = EntityQuery.use(delegator).from("LeasePublicChargeType").orderBy("sequenceNum").queryList();
             }
+            // STEP L19c: charges paid at each vehicle inspection (weight tax) are not declared yearly.
+            types = new ArrayList<>(types);
+            types.removeIf(t -> EVENT_INSPECT.equals(t.getString("assessmentEventEnumId")));
 
             // Lessor-owned assets still leased: non-transfer finance leases and (STEP L12) operating leases.
             List<GenericValue[]> candidates = new ArrayList<>();
@@ -729,6 +733,113 @@ public final class LeasePublicChargeServices {
             Debug.logError(e, MODULE);
             return ServiceUtil.returnError(e.getMessage());
         }
+    }
+
+    // ------------------------------------------------------------------
+    // STEP L19c: charges paid at each vehicle inspection (weight tax)
+    // ------------------------------------------------------------------
+
+    /** Years of a certificate period (from .. thru inclusive), rounded to the nearest year, at least 1. */
+    public static int certificateYears(Timestamp from, Timestamp thru) {
+        java.time.Period p = java.time.Period.between(from.toLocalDateTime().toLocalDate(),
+                thru.toLocalDateTime().toLocalDate().plusDays(1));
+        int years = p.getYears() + (p.getMonths() >= 6 ? 1 : 0);
+        return Math.max(years, 1);
+    }
+
+    /**
+     * Declare the inspection-time charges (assessmentEventEnumId = LSPC_EVT_INSPECT, e.g. weight tax) of an
+     * agreement asset for a new certificate period: annual unit amount of the asset's rate class x years x
+     * quantity x ownership share (or {@code overrideAmount}). One declaration per charge type; nothing when
+     * the asset type is not subject or has no rate class and no override. Optionally records the payment
+     * (Dr expense / Cr payable) on {@code paymentDate}. Returns the declaration ids.
+     */
+    public static List<String> declareInspectionCharges(DispatchContext dctx, GenericValue agreement, GenericValue asset,
+            Timestamp certFrom, Timestamp certThru, BigDecimal overrideAmount, boolean pay, Timestamp paymentDate,
+            GenericValue userLogin) throws GenericEntityException, GenericServiceException {
+        Delegator delegator = dctx.getDelegator();
+        List<String> declIds = new ArrayList<>();
+        GenericValue fixedAsset = EntityQuery.use(delegator).from("FixedAsset")
+                .where("fixedAssetId", asset.getString("fixedAssetId")).queryOne();
+        if (fixedAsset == null) {
+            return declIds;
+        }
+        String organizationPartyId = agreement.getString("organizationPartyId");
+        String fixedAssetTypeId = UtilValidate.isNotEmpty(fixedAsset.getString("fixedAssetTypeId"))
+                ? fixedAsset.getString("fixedAssetTypeId") : asset.getString("fixedAssetTypeId");
+        Map<String, BigDecimal> applicable = chargeTypesForAssetType(delegator, fixedAssetTypeId);
+        String currency = agreement.getString("currencyUomId");
+        int scale = FinanceInterestCalculator.resolveScale(currency, delegator);
+        RoundingMode mode = FinanceInterestCalculator.resolveRoundingMode(currency, delegator);
+        int years = certificateYears(certFrom, certThru);
+        for (GenericValue type : EntityQuery.use(delegator).from("LeasePublicChargeType")
+                .where("assessmentEventEnumId", EVENT_INSPECT).orderBy("sequenceNum").queryList()) {
+            String typeId = type.getString("publicChargeTypeId");
+            if (!applicable.containsKey(typeId)) {
+                continue;
+            }
+            String jurisdictionGeoId = resolveJurisdiction(delegator, type, null);
+            GenericValue attr = EntityQuery.use(delegator).from("LeaseAssetPublicCharge")
+                    .where("leaseAgreementId", asset.getString("leaseAgreementId"), "assetSeqId", asset.getString("assetSeqId"),
+                            "publicChargeTypeId", typeId).queryOne();
+            String rateClassCode = attr == null ? null : attr.getString("rateClassCode");
+            BigDecimal unitAmount = resolveUnitAmount(delegator, type, jurisdictionGeoId, rateClassCode, certFrom);
+            BigDecimal share = asset.getBigDecimal("ownershipShare") != null ? asset.getBigDecimal("ownershipShare") : BigDecimal.ONE;
+            BigDecimal quantity = asset.getBigDecimal("quantity") != null && asset.getBigDecimal("quantity").signum() > 0
+                    ? asset.getBigDecimal("quantity") : BigDecimal.ONE;
+            BigDecimal amount;
+            if (overrideAmount != null) {
+                amount = overrideAmount.setScale(scale, mode);
+            } else if (unitAmount != null) {
+                amount = unitAmount.multiply(BigDecimal.valueOf(years)).multiply(quantity).multiply(share).setScale(scale, mode);
+            } else {
+                continue;                                                       // no rate class: nothing to declare
+            }
+            if (amount.signum() <= 0) {
+                continue;
+            }
+            String declId = delegator.getNextSeqId("LeasePublicChargeDecl");
+            GenericValue decl = delegator.makeValue("LeasePublicChargeDecl");
+            decl.set("leasePublicChargeDeclId", declId);
+            decl.set("publicChargeTypeId", typeId);
+            decl.set("organizationPartyId", organizationPartyId);
+            decl.set("taxYear", (long) certFrom.toLocalDateTime().getYear());
+            decl.set("jurisdictionGeoId", jurisdictionGeoId);
+            decl.set("currencyUomId", currency);
+            decl.set("assetCount", 1L);
+            decl.set("belowThreshold", "N");
+            decl.set("taxAmount", amount);
+            decl.set("statusId", STATUS_GENERATED);
+            decl.set("generatedDate", UtilDateTime.nowTimestamp());
+            decl.set("createdDate", UtilDateTime.nowTimestamp());
+            decl.create();
+            GenericValue line = delegator.makeValue("LeasePublicChargeDeclAsset");
+            line.set("leasePublicChargeDeclId", declId);
+            line.set("fixedAssetId", asset.getString("fixedAssetId"));
+            line.set("leaseAgreementId", asset.getString("leaseAgreementId"));
+            line.set("assetSeqId", asset.getString("assetSeqId"));
+            line.set("assetName", asset.getString("assetName"));
+            line.set("fixedAssetTypeId", fixedAssetTypeId);
+            line.set("acquisitionCost", asset.getBigDecimal("acquisitionCost"));
+            Timestamp acquired = fixedAsset.getTimestamp("dateAcquired");
+            line.set("acquisitionYear", acquired == null ? null : (long) acquired.toLocalDateTime().getYear());
+            line.set("quantity", quantity);
+            line.set("ownershipShare", share);
+            line.set("rateClassCode", rateClassCode);
+            line.set("unitAmount", unitAmount);
+            line.set("chargeAmount", amount);
+            line.create();
+            if (pay) {
+                Map<String, Object> paid = recordLeasePublicChargePayment(dctx, UtilMisc.toMap("leasePublicChargeDeclId", declId,
+                        "paymentDate", paymentDate, "comments", "Paid at the vehicle inspection (" + years + " years)",
+                        "userLogin", userLogin));
+                if (ServiceUtil.isError(paid)) {
+                    throw new GenericServiceException(ServiceUtil.getErrorMessage(paid));
+                }
+            }
+            declIds.add(declId);
+        }
+        return declIds;
     }
 
     // ------------------------------------------------------------------

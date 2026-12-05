@@ -226,7 +226,8 @@ Map createLeaseQuote() {
         if (typeEnum == null || typeEnum.enumTypeId != 'LEASE_COMPONENT_TYPE') {
             return error(label('FinanceLeaseEnumInvalid', [field: 'componentTypeEnumId', value: componentTypeEnumId]))
         }
-        String taxClassEnumId = c.get('taxClassEnumId') ?: LeaseComponentCalculator.TAX_TAXABLE
+        // STEP L19c: the default tax class of the component type (e.g. weight tax = out of scope).
+        String taxClassEnumId = c.get('taxClassEnumId') ?: LeaseComponentSettings.defaultTaxClass(delegator, componentTypeEnumId)
         GenericValue taxClassEnum = from('Enumeration').where('enumId', taxClassEnumId).cache().queryOne()
         if (taxClassEnum == null || taxClassEnum.enumTypeId != 'LEASE_TAX_CLASS') {
             return error(label('FinanceLeaseEnumInvalid', [field: 'taxClassEnumId', value: taxClassEnumId]))
