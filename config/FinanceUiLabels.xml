@@ -2857,4 +2857,96 @@ under the License.
         <value xml:lang="en">Reading date</value>
         <value xml:lang="ja">記録日</value>
     </property>
+    <property key="FinanceLeaseCharges">
+        <value xml:lang="en">Ad-hoc charges</value>
+        <value xml:lang="ja">都度請求</value>
+    </property>
+    <property key="FinanceLeaseChargeType">
+        <value xml:lang="en">Charge type</value>
+        <value xml:lang="ja">請求の種類</value>
+    </property>
+    <property key="FinanceLeaseChargeDate">
+        <value xml:lang="en">Charge date</value>
+        <value xml:lang="ja">請求日</value>
+    </property>
+    <property key="FinanceLeaseChargeQuantity">
+        <value xml:lang="en">Quantity</value>
+        <value xml:lang="ja">数量</value>
+    </property>
+    <property key="FinanceLeaseChargeUnitPrice">
+        <value xml:lang="en">Unit price</value>
+        <value xml:lang="ja">単価</value>
+    </property>
+    <property key="FinanceLeaseChargeTaxClass">
+        <value xml:lang="en">Consumption tax</value>
+        <value xml:lang="ja">消費税の区分</value>
+    </property>
+    <property key="FinanceLeaseChargeTaxClassTooltip">
+        <value xml:lang="en">Empty = the default of the charge type (to be confirmed by a tax accountant)</value>
+        <value xml:lang="ja">空欄は請求の種類の既定（税理士の確認が必要）</value>
+    </property>
+    <property key="FinanceLeaseChargeAmountTooltip">
+        <value xml:lang="en">Tax excluded. Empty = quantity x unit price</value>
+        <value xml:lang="ja">税抜き。空欄は数量 × 単価</value>
+    </property>
+    <property key="FinanceLeaseChargeReleaseHold">
+        <value xml:lang="en">Release the charge hold of the asset</value>
+        <value xml:lang="ja">物件の精算待ちを解除する</value>
+    </property>
+    <property key="FinanceLeaseChargeCreate">
+        <value xml:lang="en">Bill</value>
+        <value xml:lang="ja">請求する</value>
+    </property>
+    <property key="FinanceLeaseChargeCancel">
+        <value xml:lang="en">Cancel the charge</value>
+        <value xml:lang="ja">都度請求を取り消す</value>
+    </property>
+    <property key="FinanceLeaseChargeTotal">
+        <value xml:lang="en">Total</value>
+        <value xml:lang="ja">合計</value>
+    </property>
+    <property key="FinanceLeaseChargeHold">
+        <value xml:lang="en">Charge hold (returned asset)</value>
+        <value xml:lang="ja">精算待ち（返還済みの物件）</value>
+    </property>
+    <property key="FinanceLeaseChargeHoldSet">
+        <value xml:lang="en">Set the hold</value>
+        <value xml:lang="ja">精算待ちにする</value>
+    </property>
+    <property key="FinanceLeaseChargeHoldClear">
+        <value xml:lang="en">Release the hold</value>
+        <value xml:lang="ja">精算待ちを解除する</value>
+    </property>
+    <property key="FinanceLeaseReturnAssetHold">
+        <value xml:lang="en">Return (hold for charges)</value>
+        <value xml:lang="ja">返還（精算待ち）</value>
+    </property>
+    <property key="FinanceLeaseChargeRequiresOpen">
+        <value xml:lang="en">Ad-hoc charges can be billed only for an active, terminated or split lease: ${leaseAgreementId}</value>
+        <value xml:lang="ja">都度請求は有効・中途解約・分割済のリースでだけできます: ${leaseAgreementId}</value>
+    </property>
+    <property key="FinanceLeaseChargeAmountInvalid">
+        <value xml:lang="en">Invalid charge amount: ${amount}</value>
+        <value xml:lang="ja">請求額が正しくありません: ${amount}</value>
+    </property>
+    <property key="FinanceLeaseChargeTaxClassInvalid">
+        <value xml:lang="en">Invalid consumption tax class: ${taxClassEnumId}</value>
+        <value xml:lang="ja">消費税の区分が正しくありません: ${taxClassEnumId}</value>
+    </property>
+    <property key="FinanceLeaseChargeDueDateInvalid">
+        <value xml:lang="en">The due date ${dueDate} is before the charge date</value>
+        <value xml:lang="ja">期日 ${dueDate} が請求日より前です</value>
+    </property>
+    <property key="FinanceLeaseChargeNotBilled">
+        <value xml:lang="en">Charge ${leaseChargeId} is not billed (already cancelled)</value>
+        <value xml:lang="ja">都度請求 ${leaseChargeId} は請求中ではありません（取消済み）</value>
+    </property>
+    <property key="FinanceLeaseChargeHasPayment">
+        <value xml:lang="en">Charge ${leaseChargeId} has payments or advances applied to invoice ${invoiceId} and cannot be cancelled</value>
+        <value xml:lang="ja">都度請求 ${leaseChargeId} の請求書 ${invoiceId} には入金・充当があるため取り消せません</value>
+    </property>
+    <property key="FinanceLeaseCompleteChargePending">
+        <value xml:lang="en">Lease ${leaseAgreementId} has a returned asset waiting for its charges (release the hold)</value>
+        <value xml:lang="ja">リース契約 ${leaseAgreementId} に精算待ちの物件があります（精算待ちを解除してください）</value>
+    </property>
 </resource>

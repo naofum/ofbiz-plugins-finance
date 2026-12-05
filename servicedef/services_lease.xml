@@ -342,6 +342,9 @@ under the License.
         <attribute name="advanceRefundedAmount" type="BigDecimal" mode="OUT" optional="true"><description>STEP L15c</description></attribute>
         <attribute name="advanceBalance" type="BigDecimal" mode="OUT" optional="true"><description>STEP L15c</description></attribute>
         <attribute name="advanceLastBalance" type="BigDecimal" mode="OUT" optional="true"><description>STEP L15c: balance reserved for the last installments</description></attribute>
+        <attribute name="billedChargeAmount" type="BigDecimal" mode="OUT" optional="true"><description>STEP L19b</description></attribute>
+        <attribute name="billedChargeTaxAmount" type="BigDecimal" mode="OUT" optional="true"><description>STEP L19b</description></attribute>
+        <attribute name="collectedChargeAmount" type="BigDecimal" mode="OUT" optional="true"><description>STEP L19b</description></attribute>
         <attribute name="depositReceivedAmount" type="BigDecimal" mode="OUT" optional="true"><description>STEP L15c</description></attribute>
         <attribute name="depositAppliedAmount" type="BigDecimal" mode="OUT" optional="true"><description>STEP L15c</description></attribute>
         <attribute name="depositRefundedAmount" type="BigDecimal" mode="OUT" optional="true"><description>STEP L15c</description></attribute>
@@ -380,6 +383,7 @@ under the License.
         <attribute name="returnDate" type="Timestamp" mode="IN" optional="true"/>
         <attribute name="comments" type="String" mode="IN" optional="true"/>
         <attribute name="assigneePartyId" type="String" mode="IN" optional="true"><description>assignee of the disposal task</description></attribute>
+        <attribute name="holdForCharges" type="String" mode="IN" optional="true"><description>STEP L19b: Y = the lease is not completed until the charges of the asset are billed (setLeaseChargeHold / createLeaseCharge releaseHold=Y)</description></attribute>
         <attribute name="agreementCompleted" type="Boolean" mode="OUT" optional="true"/>
     </service>
     <service name="disposeLeaseAsset" engine="java"
@@ -888,5 +892,49 @@ under the License.
         <attribute name="assigneePartyId" type="String" mode="IN" optional="true"/>
         <attribute name="processedAgreementCount" type="Long" mode="OUT" optional="true"/>
         <attribute name="createdCount" type="Long" mode="OUT" optional="true"/>
+    </service>
+
+    <!-- STEP L19b: ad-hoc charges (SPEC_LEASE.md 21) -->
+    <service name="createLeaseCharge" engine="java" transaction-timeout="600"
+            location="org.apache.ofbiz.finance.lease.LeaseChargeServices" invoke="createLeaseCharge" auth="true">
+        <description>Bill an ad-hoc charge (restoration, excess mileage, residual settlement, expenses / fines paid for the
+            lessee, other) for an ACTIVE, TERMINATED or SPLIT lease: one READY sales invoice crediting the account of the
+            charge type, with the consumption tax of the charge date when taxable. The advance lease payments are applied.</description>
+        <permission-service service-name="financeBillingPermission" main-action="CREATE"/>
+        <attribute name="leaseAgreementId" type="String" mode="IN" optional="false"/>
+        <attribute name="leaseChargeTypeId" type="String" mode="IN" optional="false"/>
+        <attribute name="assetSeqId" type="String" mode="IN" optional="true"/>
+        <attribute name="amount" type="BigDecimal" mode="IN" optional="true"><description>tax excluded; empty = quantity x unitPrice</description></attribute>
+        <attribute name="quantity" type="BigDecimal" mode="IN" optional="true"/>
+        <attribute name="unitPrice" type="BigDecimal" mode="IN" optional="true"/>
+        <attribute name="taxClassEnumId" type="String" mode="IN" optional="true"><description>LEASE_TAX_CLASS; empty = the default of the charge type</description></attribute>
+        <attribute name="chargeDate" type="Timestamp" mode="IN" optional="true"/>
+        <attribute name="dueDate" type="Timestamp" mode="IN" optional="true"><description>empty = charge date + lease.charge.due.days</description></attribute>
+        <attribute name="description" type="String" mode="IN" optional="true"/>
+        <attribute name="releaseHold" type="String" mode="IN" optional="true"><description>Y = clear the charge hold of the asset (and complete the lease when possible)</description></attribute>
+        <attribute name="leaseChargeId" type="String" mode="OUT" optional="true"/>
+        <attribute name="invoiceId" type="String" mode="OUT" optional="true"/>
+        <attribute name="taxAmount" type="BigDecimal" mode="OUT" optional="true"/>
+        <attribute name="totalAmount" type="BigDecimal" mode="OUT" optional="true"/>
+        <attribute name="agreementCompleted" type="Boolean" mode="OUT" optional="true"/>
+    </service>
+    <service name="cancelLeaseCharge" engine="java"
+            location="org.apache.ofbiz.finance.lease.LeaseChargeServices" invoke="cancelLeaseCharge" auth="true">
+        <description>Cancel an unpaid ad-hoc charge (no payment application): the invoice is cancelled (the core reverses its
+            GL entries) and the charge keeps the reason (LSCHG_CANCELLED)</description>
+        <permission-service service-name="financeBillingPermission" main-action="UPDATE"/>
+        <attribute name="leaseChargeId" type="String" mode="IN" optional="false"/>
+        <attribute name="reason" type="String" mode="IN" optional="false"/>
+        <attribute name="leaseAgreementId" type="String" mode="OUT" optional="true"/>
+    </service>
+    <service name="setLeaseChargeHold" engine="java"
+            location="org.apache.ofbiz.finance.lease.LeaseChargeServices" invoke="setLeaseChargeHold" auth="true">
+        <description>Set (Y) or clear (N) the charge hold of an agreement asset; the lease is not completed while an asset is
+            on hold. Clearing completes the lease when every other condition holds.</description>
+        <permission-service service-name="financeBillingPermission" main-action="UPDATE"/>
+        <attribute name="leaseAgreementId" type="String" mode="IN" optional="false"/>
+        <attribute name="assetSeqId" type="String" mode="IN" optional="false"/>
+        <attribute name="chargePendingFlag" type="String" mode="IN" optional="false"><description>Y / N</description></attribute>
+        <attribute name="agreementCompleted" type="Boolean" mode="OUT" optional="true"/>
     </service>
 </services>

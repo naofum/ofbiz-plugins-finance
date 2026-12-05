@@ -202,6 +202,8 @@ public final class LeaseContractAdapter implements FinanceContractAdapter {
         rows.addAll(LeaseReLeaseServices.overdue(delegator, agreement, asOfDate));
         // STEP L14: the unpaid termination damages.
         rows.addAll(LeaseTerminationServices.overdue(delegator, agreement, asOfDate));
+        // STEP L19b: overdue ad-hoc charges (component bucket: not in the late fee base).
+        rows.addAll(LeaseChargeServices.overdue(delegator, agreement, asOfDate));
         return rows;
     }
 
@@ -255,6 +257,8 @@ public final class LeaseContractAdapter implements FinanceContractAdapter {
         if (damages != null) {
             extra.add(damages);
         }
+        // STEP L19b: ad-hoc charges.
+        extra.addAll(LeaseChargeServices.chargeInvoices(delegator, agreement.getString("leaseAgreementId")));
         for (Object[] inv : extra) {
             GenericValue invoice = EntityQuery.use(delegator).from("Invoice").where("invoiceId", inv[0]).cache(false).queryOne();
             if (invoice != null && !isSettled(invoice)) {

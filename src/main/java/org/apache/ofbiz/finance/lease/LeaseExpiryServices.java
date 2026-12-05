@@ -304,6 +304,10 @@ public final class LeaseExpiryServices {
         if (LeaseAdvanceServices.hasBalance(delegator, leaseAgreementId)) {
             return "FinanceLeaseCompleteAdvancePending";
         }
+        // STEP L19b: a returned asset waits for its charges (restoration, excess mileage, ...).
+        if (LeaseChargeServices.hasPendingHold(delegator, leaseAgreementId)) {
+            return "FinanceLeaseCompleteChargePending";
+        }
         if (!terminated) {
             Map<String, Object> released = LeaseAccountingServices.recognizeLeaseProfit(dctx, UtilMisc.toMap(
                     "leaseAgreementId", leaseAgreementId, "recognitionDate", agreement.getTimestamp("leaseEndDate"),
@@ -526,6 +530,10 @@ public final class LeaseExpiryServices {
             settlement.set("createdDate", UtilDateTime.nowTimestamp());
             settlement.create();
             asset.set("assetStatusId", ASSET_RETURNED);
+            // STEP L19b: hold the completion until the charges of the returned asset are billed.
+            if ("Y".equals(context.get("holdForCharges"))) {
+                asset.set("chargePendingFlag", "Y");
+            }
             asset.store();
 
             String contractId = agreement.getString("financeContractId");

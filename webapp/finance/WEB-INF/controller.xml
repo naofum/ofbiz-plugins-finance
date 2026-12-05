@@ -789,6 +789,37 @@ under the License.
             <redirect-parameter name="leaseAgreementId"/>
         </response>
     </request-map>
+    <!-- STEP L19b: ad-hoc charges -->
+    <request-map uri="createLeaseCharge">
+        <security https="true" auth="true"/>
+        <event type="service" invoke="createLeaseCharge"/>
+        <response name="success" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+        <response name="error" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+    </request-map>
+    <request-map uri="cancelLeaseCharge">
+        <security https="true" auth="true"/>
+        <event type="service" invoke="cancelLeaseCharge"/>
+        <response name="success" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+        <response name="error" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+    </request-map>
+    <request-map uri="setLeaseChargeHold">
+        <security https="true" auth="true"/>
+        <event type="service" invoke="setLeaseChargeHold"/>
+        <response name="success" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+        <response name="error" type="request-redirect" value="ManageLeaseAgreement">
+            <redirect-parameter name="leaseAgreementId"/>
+        </response>
+    </request-map>
     <!-- STEP L19a: vehicles -->
     <request-map uri="recordLeaseVehicleRegistration">
         <security https="true" auth="true"/>

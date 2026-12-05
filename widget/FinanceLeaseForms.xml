@@ -573,8 +573,88 @@ under the License.
                 <parameter param-name="assetSeqId"/>
             </hyperlink>
         </field>
+        <field name="returnHoldLink" title=" " widget-style="buttontext" use-when="${canReturn == true}">
+            <hyperlink description="${uiLabelMap.FinanceLeaseReturnAssetHold}" target="returnLeaseAsset" link-type="hidden-form" also-hidden="false"
+                    request-confirmation="true">
+                <parameter param-name="leaseAgreementId"/>
+                <parameter param-name="assetSeqId"/>
+                <parameter param-name="holdForCharges" value="Y"/>
+            </hyperlink>
+        </field>
+        <field name="chargePendingFlag" title="${uiLabelMap.FinanceLeaseChargeHold}"><display/></field>
     </grid>
 
+    <!-- STEP L19b: ad-hoc charges -->
+    <form name="CreateLeaseCharge" type="single" target="createLeaseCharge">
+        <field name="leaseAgreementId"><hidden value="${leaseAgreement.leaseAgreementId}"/></field>
+        <field name="leaseChargeTypeId" title="${uiLabelMap.FinanceLeaseChargeType}">
+            <drop-down allow-empty="false">
+                <entity-options entity-name="LeaseChargeType" key-field-name="leaseChargeTypeId" description="${description}">
+                    <entity-order-by field-name="sequenceNum"/>
+                </entity-options>
+            </drop-down>
+        </field>
+        <field name="assetSeqId" title="${uiLabelMap.FinanceLeaseAssetSeqId}">
+            <drop-down allow-empty="true"><list-options list-name="assetLines" key-name="assetSeqId" description="${assetSeqId} ${assetName}"/></drop-down>
+        </field>
+        <field name="quantity" title="${uiLabelMap.FinanceLeaseChargeQuantity}"><text size="10"/></field>
+        <field name="unitPrice" title="${uiLabelMap.FinanceLeaseChargeUnitPrice}"><text size="15"/></field>
+        <field name="amount" title="${uiLabelMap.FinanceAmount}" tooltip="${uiLabelMap.FinanceLeaseChargeAmountTooltip}"><text size="15"/></field>
+        <field name="taxClassEnumId" title="${uiLabelMap.FinanceLeaseChargeTaxClass}" tooltip="${uiLabelMap.FinanceLeaseChargeTaxClassTooltip}">
+            <drop-down allow-empty="true">
+                <entity-options entity-name="Enumeration" key-field-name="enumId" description="${description}">
+                    <entity-constraint name="enumTypeId" value="LEASE_TAX_CLASS"/>
+                    <entity-order-by field-name="sequenceId"/>
+                </entity-options>
+            </drop-down>
+        </field>
+        <field name="chargeDate" title="${uiLabelMap.FinanceLeaseChargeDate}" tooltip="${uiLabelMap.FinanceLeaseDefaultToday}"><date-time type="date"/></field>
+        <field name="dueDate" title="${uiLabelMap.FinanceDueDate}"><date-time type="date"/></field>
+        <field name="description" title="${uiLabelMap.CommonDescription}"><text size="60"/></field>
+        <field name="releaseHold" title="${uiLabelMap.FinanceLeaseChargeReleaseHold}"><check><option key="Y" description=" "/></check></field>
+        <field name="submitButton" title="${uiLabelMap.FinanceLeaseChargeCreate}"><submit button-type="button"/></field>
+    </form>
+
+    <form name="CancelLeaseCharge" type="single" target="cancelLeaseCharge">
+        <field name="leaseAgreementId"><hidden value="${leaseAgreement.leaseAgreementId}"/></field>
+        <field name="leaseChargeId" title="${uiLabelMap.FinanceLeaseCharges}">
+            <drop-down allow-empty="false"><list-options list-name="cancellableCharges" key-name="leaseChargeId" description="${leaseChargeId} ${description} ${totalAmount}"/></drop-down>
+        </field>
+        <field name="reason" title="${uiLabelMap.FinanceReversalReason}" required-field="true"><text size="60"/></field>
+        <field name="submitButton" title="${uiLabelMap.FinanceLeaseChargeCancel}"><submit button-type="button"/></field>
+    </form>
+
+    <form name="SetLeaseChargeHold" type="single" target="setLeaseChargeHold">
+        <field name="leaseAgreementId"><hidden value="${leaseAgreement.leaseAgreementId}"/></field>
+        <field name="assetSeqId" title="${uiLabelMap.FinanceLeaseAssetSeqId}">
+            <drop-down allow-empty="false"><list-options list-name="assetLines" key-name="assetSeqId" description="${assetSeqId} ${assetName}"/></drop-down>
+        </field>
+        <field name="chargePendingFlag" title="${uiLabelMap.FinanceLeaseChargeHold}">
+            <drop-down allow-empty="false">
+                <option key="N" description="${uiLabelMap.FinanceLeaseChargeHoldClear}"/>
+                <option key="Y" description="${uiLabelMap.FinanceLeaseChargeHoldSet}"/>
+            </drop-down>
+        </field>
+        <field name="submitButton" title="${uiLabelMap.CommonUpdate}"><submit button-type="button"/></field>
+    </form>
+
+    <grid name="ListLeaseCharges" list-name="leaseCharges" paginate="false"
+            odd-row-style="alternate-row" header-row-style="header-row-2" default-table-style="basic-table hover-bar">
+        <field name="leaseChargeId"><display/></field>
+        <field name="chargeDate" title="${uiLabelMap.FinanceLeaseChargeDate}"><display type="date"/></field>
+        <field name="leaseChargeTypeId" title="${uiLabelMap.FinanceLeaseChargeType}"><display-entity entity-name="LeaseChargeType"/></field>
+        <field name="assetSeqId" title="${uiLabelMap.FinanceLeaseAssetSeqId}"><display/></field>
+        <field name="description" title="${uiLabelMap.CommonDescription}"><display/></field>
+        <field name="amount" title="${uiLabelMap.FinanceAmount}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="taxClassEnumId" title="${uiLabelMap.FinanceLeaseChargeTaxClass}"><display-entity entity-name="Enumeration" key-field-name="enumId"/></field>
+        <field name="taxAmount" title="${uiLabelMap.FinanceLeaseTaxAmount}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="totalAmount" title="${uiLabelMap.FinanceLeaseChargeTotal}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="dueDate" title="${uiLabelMap.FinanceDueDate}"><display type="date"/></field>
+        <field name="invoiceId" title="${uiLabelMap.FinanceInvoiceId}"><display/></field>
+        <field name="notApplied" title="${uiLabelMap.FinanceLeaseUnpaidBilled}"><display type="currency" currency="${currencyUomId}"/></field>
+        <field name="statusId" title="${uiLabelMap.FinanceStatus}"><display-entity entity-name="StatusItem" key-field-name="statusId"/></field>
+        <field name="cancelReason" title="${uiLabelMap.FinanceReversalReason}"><display/></field>
+    </grid>
     <!-- STEP L19a: vehicles -->
     <form name="RecordLeaseVehicleRegistration" type="single" target="recordLeaseVehicleRegistration">
         <field name="leaseAgreementId"><hidden value="${leaseAgreement.leaseAgreementId}"/></field>

@@ -195,6 +195,11 @@ public final class LeaseReversalServices {
             if (count(delegator, "LeasePaymentReceipt", "leaseAgreementId", leaseAgreementId) > 0) {
                 return blocked("payment", locale);
             }
+            // STEP L19b: ad-hoc charges (a cancelled charge does not block).
+            if (count(delegator, "LeaseCharge", "leaseAgreementId", leaseAgreementId, "statusId",
+                    LeaseChargeServices.STATUS_BILLED) > 0) {
+                return blocked("ad-hoc charge", locale);
+            }
             if (countNot(delegator, "LeaseReLease", "statusId", LeaseReLeaseServices.STATUS_CANCELLED,
                     "leaseAgreementId", leaseAgreementId) > 0) {
                 return blocked("re-lease", locale);

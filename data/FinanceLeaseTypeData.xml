@@ -339,4 +339,23 @@ under the License.
     <LeaseAssetTypeIdentReq fixedAssetTypeId="VEHICLE" fixedAssetIdentTypeId="VIN"/>
     <Enumeration description="Vehicle inspection (車検)" enumCode="INSPECTION" enumId="FINWE_INSPECTION" sequenceId="06" enumTypeId="FINANCE_WORK_TYPE"/>
     <ProductMaintType description="Statutory periodic inspection (法定点検)" productMaintTypeId="LEASE_STAT_INSP"/>
+    <!-- STEP L19b: ad-hoc charges (SPEC_LEASE.md 21). Revenue charges are taxable; pass-through
+         expenses and fines paid by the lessor credit the advances paid (立替金) and are out of scope (不課税).
+         The tax classes are defaults (要確認、税理士の確認). -->
+    <GlAccountType description="Lease ancillary charge revenue (リース付帯収益)" glAccountTypeId="LEASE_CHARGE_REV" hasTable="N" parentTypeId="SALES_ACCOUNT"/>
+    <GlAccount glAccountId="404300" accountCode="404300" glAccountClassId="REVENUE" glAccountTypeId="LEASE_CHARGE_REV" glResourceTypeId="MONEY" accountName="LEASE ANCILLARY CHARGE REVENUE"/>
+    <GlAccountType description="Advances paid for lessees (立替金)" glAccountTypeId="LEASE_ADVANCES_PAID" hasTable="N" parentTypeId="CURRENT_ASSET"/>
+    <GlAccount glAccountId="129500" accountCode="129500" glAccountClassId="CURRENT_ASSET" glAccountTypeId="LEASE_ADVANCES_PAID" glResourceTypeId="MONEY" accountName="ADVANCES PAID FOR LESSEES"/>
+    <LeaseChargeType leaseChargeTypeId="LSCHG_RESTORATION" description="Restoration (原状回復費)" glAccountTypeId="LEASE_CHARGE_REV" defaultTaxClassEnumId="LSTAX_TAXABLE" sequenceNum="1"/>
+    <LeaseChargeType leaseChargeTypeId="LSCHG_EXCESS_KM" description="Excess mileage (超過走行料)" glAccountTypeId="LEASE_CHARGE_REV" defaultTaxClassEnumId="LSTAX_TAXABLE" sequenceNum="2"/>
+    <LeaseChargeType leaseChargeTypeId="LSCHG_RESIDUAL" description="Residual value settlement (残価精算)" glAccountTypeId="LEASE_CHARGE_REV" defaultTaxClassEnumId="LSTAX_TAXABLE" sequenceNum="3"/>
+    <LeaseChargeType leaseChargeTypeId="LSCHG_EXPENSE" description="Expenses paid for the lessee (実費・立替)" glAccountTypeId="LEASE_ADVANCES_PAID" defaultTaxClassEnumId="LSTAX_NONTAX" sequenceNum="4"/>
+    <LeaseChargeType leaseChargeTypeId="LSCHG_FINE" description="Fines and penalties paid for the lessee (反則金等・立替)" glAccountTypeId="LEASE_ADVANCES_PAID" defaultTaxClassEnumId="LSTAX_NONTAX" sequenceNum="5"/>
+    <LeaseChargeType leaseChargeTypeId="LSCHG_OTHER" description="Other charge (その他)" glAccountTypeId="LEASE_CHARGE_REV" defaultTaxClassEnumId="LSTAX_TAXABLE" sequenceNum="9"/>
+    <StatusType description="Lease ad-hoc charge" hasTable="N" statusTypeId="LEASE_CHARGE_STATUS"/>
+    <StatusItem description="Billed" sequenceId="01" statusCode="BILLED" statusId="LSCHG_BILLED" statusTypeId="LEASE_CHARGE_STATUS"/>
+    <StatusItem description="Cancelled" sequenceId="02" statusCode="CANCELLED" statusId="LSCHG_CANCELLED" statusTypeId="LEASE_CHARGE_STATUS"/>
+    <StatusValidChange statusId="LSCHG_BILLED" statusIdTo="LSCHG_CANCELLED" transitionName="Cancel"/>
+    <InvoiceItemType description="Lease ad-hoc charge (都度請求)" hasTable="N" invoiceItemTypeId="LEASE_CHARGE"/>
+    <InvoiceItemTypeMap invoiceTypeId="SALES_INVOICE" invoiceItemMapKey="LEASE_CHARGE" invoiceItemTypeId="LEASE_CHARGE"/>
 </entity-engine-xml>

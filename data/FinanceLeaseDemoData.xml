@@ -130,6 +130,11 @@ under the License.
     <GlAccountOrganization glAccountId="224800" organizationPartyId="Company" fromDate="2001-01-01 00:00:00.0"/>
     <GlAccountTypeDefault organizationPartyId="Company" glAccountTypeId="LEASE_DEPOSIT_RCVD" glAccountId="239500"/>
     <GlAccountOrganization glAccountId="239500" organizationPartyId="Company" fromDate="2001-01-01 00:00:00.0"/>
+    <!-- STEP L19b: ad-hoc charges -->
+    <GlAccountTypeDefault organizationPartyId="Company" glAccountTypeId="LEASE_CHARGE_REV" glAccountId="404300"/>
+    <GlAccountOrganization glAccountId="404300" organizationPartyId="Company" fromDate="2001-01-01 00:00:00.0"/>
+    <GlAccountTypeDefault organizationPartyId="Company" glAccountTypeId="LEASE_ADVANCES_PAID" glAccountId="129500"/>
+    <GlAccountOrganization glAccountId="129500" organizationPartyId="Company" fromDate="2001-01-01 00:00:00.0"/>
     <Party partyId="DEMO_TAXAUTH_JP" partyTypeId="PARTY_GROUP"/>
     <PartyGroup partyId="DEMO_TAXAUTH_JP" groupName="消費税（デモ税務当局）"/>
     <PartyRole partyId="DEMO_TAXAUTH_JP" roleTypeId="TAX_AUTHORITY"/>

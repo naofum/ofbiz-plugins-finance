@@ -646,6 +646,8 @@ public final class LeaseAccountingServices {
         if (damagesInvoice != null) {
             targets.add(damagesInvoice);
         }
+        // STEP L19b: ad-hoc charges.
+        targets.addAll(LeaseChargeServices.chargeInvoices(delegator, leaseAgreementId));
         targets.sort((a, b) -> {
             Timestamp x = (Timestamp) a[1];
             Timestamp y = (Timestamp) b[1];
@@ -883,6 +885,10 @@ public final class LeaseAccountingServices {
         BigDecimal collectedDamages = termination.get("collectedTerminationAmount");
         billed = billed.add(damages);
         applied = applied.add(collectedDamages);
+        // STEP L19b: ad-hoc charges (amount + tax) are billed / applied too.
+        Map<String, BigDecimal> charges = LeaseChargeServices.balance(delegator, leaseAgreementId);
+        billed = billed.add(charges.get("billedChargeAmount")).add(charges.get("billedChargeTaxAmount"));
+        applied = applied.add(charges.get("collectedChargeAmount"));
         boolean terminated = LeaseTerminationServices.isTerminated(agreement)
                 || LeaseTerminationServices.findTermination(delegator, leaseAgreementId) != null;
         // STEP L15d: the original of a contract split keeps only its billed installments.
@@ -891,6 +897,7 @@ public final class LeaseAccountingServices {
         Map<String, Object> balance = new HashMap<>();
         balance.putAll(reLease);
         balance.putAll(termination);
+        balance.putAll(charges);
         // STEP L15c: advance lease payments and security deposits (received / applied / refunded / balance).
         balance.putAll(LeaseAdvanceServices.balance(delegator, leaseAgreementId));
         balance.put("billedCount", billedCount);

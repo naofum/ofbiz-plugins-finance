@@ -356,6 +356,7 @@ under the License.
         <field name="reclassifiedResidual" type="currency-amount"><description>STEP L13 (finance lease): residual value moved from the lease investment to leased assets (165500) at the first re-lease; depreciated over the re-lease</description></field>
         <field name="sourceLeaseAgreementId" type="id"><description>STEP L15d: agreement of the line this one comes from (contract split / asset split)</description></field>
         <field name="sourceAssetSeqId" type="id"><description>STEP L15d: line this one comes from</description></field>
+        <field name="chargePendingFlag" type="indicator"><description>STEP L19b: Y = charges (restoration, excess mileage, ...) of the returned asset are still to be billed; the lease is not completed while set (setLeaseChargeHold)</description></field>
         <prim-key field="leaseAgreementId"/>
         <prim-key field="assetSeqId"/>
         <relation type="one" fk-name="LEASEAGRAS_AGR" rel-entity-name="LeaseAgreement">
@@ -1432,5 +1433,69 @@ under the License.
         <relation type="one" fk-name="LEASEATIR_IDT" rel-entity-name="FixedAssetIdentType">
             <key-map field-name="fixedAssetIdentTypeId"/>
         </relation>
+    </entity>
+    <!-- ========================================================= -->
+    <!-- STEP L19b: ad-hoc charges outside the lease payment       -->
+    <!-- schedule (expenses, restoration, excess mileage, fines,   -->
+    <!-- residual settlement). One core SALES_INVOICE per charge.  -->
+    <!-- ========================================================= -->
+    <entity entity-name="LeaseChargeType" package-name="org.apache.ofbiz.finance.lease"
+            title="Lease ad-hoc charge type">
+        <field name="leaseChargeTypeId" type="id"></field>
+        <field name="description" type="description"></field>
+        <field name="glAccountTypeId" type="id"><description>credit account of the charge (revenue, or advances paid for a pass-through expense)</description></field>
+        <field name="defaultTaxClassEnumId" type="id"><description>LEASE_TAX_CLASS default (changeable per charge)</description></field>
+        <field name="sequenceNum" type="numeric"></field>
+        <prim-key field="leaseChargeTypeId"/>
+        <relation type="one" fk-name="LEASECHT_GLT" rel-entity-name="GlAccountType">
+            <key-map field-name="glAccountTypeId"/>
+        </relation>
+        <relation type="one" fk-name="LEASECHT_TAXC" rel-entity-name="Enumeration">
+            <key-map field-name="defaultTaxClassEnumId" rel-field-name="enumId"/>
+        </relation>
+    </entity>
+    <entity entity-name="LeaseCharge" package-name="org.apache.ofbiz.finance.lease"
+            title="Lease ad-hoc charge">
+        <field name="leaseChargeId" type="id"><description>primary sequenced ID</description></field>
+        <field name="leaseAgreementId" type="id"></field>
+        <field name="assetSeqId" type="id"><description>asset the charge relates to (optional)</description></field>
+        <field name="leaseChargeTypeId" type="id"></field>
+        <field name="statusId" type="id"><description>LEASE_CHARGE_STATUS: LSCHG_BILLED / LSCHG_CANCELLED (services only)</description></field>
+        <field name="chargeDate" type="date-time"><description>date of the charge (the tax rate of this date)</description></field>
+        <field name="dueDate" type="date-time"></field>
+        <field name="quantity" type="fixed-point"><description>optional (e.g. excess km); amount = quantity x unitPrice when both are given</description></field>
+        <field name="unitPrice" type="currency-amount"></field>
+        <field name="amount" type="currency-amount"><description>tax excluded</description></field>
+        <field name="taxClassEnumId" type="id"><description>LEASE_TAX_CLASS</description></field>
+        <field name="taxRate" type="fixed-point"></field>
+        <field name="taxAmount" type="currency-amount"></field>
+        <field name="totalAmount" type="currency-amount"><description>amount + tax = invoice total</description></field>
+        <field name="currencyUomId" type="id"></field>
+        <field name="invoiceId" type="id"></field>
+        <field name="description" type="description"></field>
+        <field name="cancelReason" type="description"></field>
+        <field name="cancelledDate" type="date-time"></field>
+        <field name="cancelledByUserLogin" type="id-vlong"></field>
+        <field name="createdByUserLogin" type="id-vlong"></field>
+        <field name="createdDate" type="date-time"></field>
+        <prim-key field="leaseChargeId"/>
+        <relation type="one" fk-name="LEASECH_AGR" rel-entity-name="LeaseAgreement">
+            <key-map field-name="leaseAgreementId"/>
+        </relation>
+        <relation type="one" fk-name="LEASECH_TYPE" rel-entity-name="LeaseChargeType">
+            <key-map field-name="leaseChargeTypeId"/>
+        </relation>
+        <relation type="one" fk-name="LEASECH_STTS" rel-entity-name="StatusItem">
+            <key-map field-name="statusId"/>
+        </relation>
+        <relation type="one" fk-name="LEASECH_INV" rel-entity-name="Invoice">
+            <key-map field-name="invoiceId"/>
+        </relation>
+        <relation type="one-nofk" title="TaxClass" rel-entity-name="Enumeration">
+            <key-map field-name="taxClassEnumId" rel-field-name="enumId"/>
+        </relation>
+        <index name="LEASECH_AGR_IDX">
+            <index-field name="leaseAgreementId"/>
+        </index>
     </entity>
 </entitymodel>

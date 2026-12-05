@@ -450,6 +450,23 @@ under the License.
                                         <screenlet title="${uiLabelMap.FinanceLeasePaymentReceipts}">
                                             <include-grid name="ListLeasePaymentReceipts" location="component://finance/widget/FinanceLeaseForms.xml"/>
                                         </screenlet>
+                                        <!-- STEP L19b: ad-hoc charges -->
+                                        <screenlet title="${uiLabelMap.FinanceLeaseCharges}">
+                                            <section>
+                                                <condition><if-compare field="canCharge" operator="equals" value="true" type="Boolean"/></condition>
+                                                <widgets>
+                                                    <include-form name="CreateLeaseCharge" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                                    <include-form name="SetLeaseChargeHold" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                                </widgets>
+                                            </section>
+                                            <section>
+                                                <condition><not><if-empty field="cancellableCharges"/></not></condition>
+                                                <widgets>
+                                                    <include-form name="CancelLeaseCharge" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                                </widgets>
+                                            </section>
+                                            <include-grid name="ListLeaseCharges" location="component://finance/widget/FinanceLeaseForms.xml"/>
+                                        </screenlet>
                                         <!-- STEP L6: delinquency, late fee, dunning -->
                                         <screenlet title="${uiLabelMap.FinanceLeaseDelinquency}">
                                             <include-grid name="ListLeaseDelinquencies" location="component://finance/widget/FinanceLeaseForms.xml"/>

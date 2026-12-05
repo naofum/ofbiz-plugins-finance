@@ -222,3 +222,16 @@ context.vehicleCertificates = context.vehicleAssets.collectMany { Map row ->
         return m
     }
 }
+
+// STEP L19b: ad-hoc charges and the charge hold of returned assets.
+context.canCharge = org.apache.ofbiz.finance.lease.LeaseTerminationServices.isCollectible(leaseAgreement)
+context.leaseCharges = from('LeaseCharge').where('leaseAgreementId', leaseAgreement.leaseAgreementId)
+        .orderBy('chargeDate', 'leaseChargeId').queryList().collect { GenericValue c ->
+    Map row = new LinkedHashMap(c.getAllFields())
+    GenericValue invoice = c.invoiceId ? from('Invoice').where('invoiceId', c.invoiceId).queryOne() : null
+    row.notApplied = invoice == null ? null : InvoiceWorker.getInvoiceNotApplied(invoice)
+    row.canCancel = c.statusId == 'LSCHG_BILLED' && c.invoiceId &&
+            from('PaymentApplication').where('invoiceId', c.invoiceId).queryCount() == 0
+    return row
+}
+context.cancellableCharges = context.leaseCharges.findAll { it.canCancel }
