@@ -2066,6 +2066,13 @@ OFBiz の delegator 起動時に出ていた finance の警告を解消した。
 
 確認（2026-11-11）: OFBiz 起動ログから finance の `RelationNameNotUnique` / `IndexNameGT18` / `FieldNameGT30` / `TableNameGT30` が消えた。`finance/control/main` は HTTP 200。`finance --test case=lease-split-tests` は 4 / errors=0 / failures=0。finance の全テストスイートは 457 / errors=0 / failures=0。
 
+## 画面で見つけた不具合の修正（2026-12-05）
+
+操作マニュアル（`docs/manual-lease-quote-to-acceptance.md`）を作るために、ブラウザで見積〜検収を操作して見つけた。
+
+- **審査の承認・否決のボタン**：`EditLeaseUnderwriting`（single フォーム）の中に `link-type="hidden-form"` のリンクを置いていたため、入れ子のフォームとして描画され、保存のフォームに承認・否決の項目が混ざった。保存は「リース申込が見つかりません: [id, id]」で失敗し、承認・否決のリンクも動かなかった。承認・否決を別のフォーム `ApproveLeaseUnderwriting` / `RejectLeaseUnderwriting` にし、`ManageLeaseApplication` で審査中（`LOANUW_IN_REVIEW`）のときだけ表示する。他の single フォームに同じ書き方はない。
+- **全角の文字（「（）」など）**：物件名に全角のかっこがあると購入記録が失敗した。原因は core の入力チェックで、修正と記録は `SPEC_COMMON.md` 15 章。
+
 ---
 
 ## 運用メモ

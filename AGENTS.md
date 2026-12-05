@@ -101,6 +101,12 @@
   ```
 
   `removePaymentApplication()` の `statustId` 誤記を `statusId` へ修正し、PAID InvoiceをREADYへ戻してpaidDateをクリアし、遷移エラーを伝播する。financeプラグイン単体の配布には含まれないため、デプロイ時はcore差分も同時に扱う。
+- 全角の文字（U+FF00〜FFEF、「（）」など）が core の入力チェックで拒否される誤判定のため、次の core 修正が含まれる（`SPEC_COMMON.md` 15 章）。これも配布時に core 差分として扱う。
+
+  ```text
+  framework/base/src/main/java/org/apache/ofbiz/base/util/UtilCodec.java
+  framework/base/src/test/java/org/apache/ofbiz/base/util/UtilCodecTests.java
+  ```
 
 ## Repository and Database Safety
 - この作業ツリーではGitメタデータが利用できない場合がある。`git diff`を前提にせず、対象ファイル、実ロード、コンパイル、テスト結果で検証する。

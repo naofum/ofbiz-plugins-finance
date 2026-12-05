@@ -16,7 +16,7 @@ Apache OFBiz 上に構築する独立ファイナンスモジュール（`plugin
 - 共通層（`FinanceContract`、契約ロック、審査、与信合算、延滞・督促、利息計算・営業日調整、設定解決、帳票基盤）は本書に記録する。
 - STEP L0 で共通層へ移した機能について、`SPEC.md` の該当節は要約と本書への参照に置き換え、二重管理しない。
 - ローン層だけ・リース層だけに関わる変更は、それぞれ `SPEC.md` / `SPEC_LEASE.md` に記録する。
-- core 変更は、その変更を必要とした層の仕様書に記録する（既存の `PaymentServices.groovy` 修正は `SPEC.md`）。
+- core 変更は、その変更を必要とした層の仕様書に記録する（既存の `PaymentServices.groovy` 修正は `SPEC.md`、全層に関わる `UtilCodec.java` 修正は本書 15 章）。
 
 実装言語の方針：計算・会計・バッチ＝**Java**、CRUD / ステータス遷移 / 画面データ準備＝**entity-auto / Groovy**。
 
@@ -732,6 +732,36 @@ public final class FinanceCashFlowProvider {
 - ローンは請求済みで未回収の請求書（利息 → 元本の順に未回収を配分）と、現在の revision の未請求の回（利息・元本）を返す。リースは請求済みの未回収（元本 → 利息相当額 → 構成要素 → 消費税）、未請求の回、再リース料・規定損害金の未回収、残価、前受リース料・保証金の残高を返す。分割済・中途解約の未請求の回は返さない。
 - `FinanceCashFlowProvider.contractsWithCashFlows` の組織の絞り込みは、Adapter が組織を返せない契約（テスト用の最小契約など）を除外しない。実契約ではローンの `FinAccount.organizationPartyId`、リースの `LeaseAgreement.organizationPartyId` を使う。
 - テスト：`plugins/alm` の `AlmRunTests` が L23 のローン・リースのキャッシュフローをスナップショットし、資金ギャップの合計と一致することを確認した。`almtests` は `errors="0"` / `failures="0"`（2026-11-05）。finance の既存テストへの影響はない（読み取り専用）。
+
+---
+
+## 15. core 修正：入力チェックが全角の文字を拒否する（2026-12-05）
+
+### 15.1 現象と原因
+
+- リースの購入記録（`recordLeaseAssetPurchase`）で、物件名に全角のかっこ「（）」があると「In field [description] by our input policy, your input has not been accepted for security reason.」で失敗した。物件名は core の仕入請求書の明細の `description` に写す。
+- core のサービスは、`allow-html="safe"` の文字列の引数を `UtilCodec.checkStringForHtmlSafe` で検査する。この検査は、入力を HTML として描画し直した文字列（`value`）と、サニタイザを通して元に戻した文字列（`filtered` を unescape したもの）を比べ、違えば拒否する。
+- 描画し直すときに、OWASP の描画部品は **全角形・半角形の文字（U+FF00〜U+FFEF）をすべて文字参照にする**（例：「（」→ `&#xff08;`）。比較の片側（`value`）だけが文字参照のままなので、HTML を含まない文字列でも不一致になる。
+- 影響は全角の英数字・記号（！？＃％＆（）＋＝￥ 等）と半角カナで、core の `allow-html="safe"` の項目（請求書・明細・支払の説明など）すべて。finance のサービス定義には `allow-html` はない。
+
+### 15.2 修正
+
+```text
+framework/base/src/main/java/org/apache/ofbiz/base/util/UtilCodec.java
+framework/base/src/test/java/org/apache/ofbiz/base/util/UtilCodecTests.java
+```
+
+- `checkStringForHtmlSafe` の比較で、`value` 側も `filtered` 側と同じく `unescapeHtml4` → `unescapeEcmaScript` してから比べる。既存の `&#39;` / `&#34;` / `&#64;` の置換は残した。
+- サニタイザで取り除かれるもの（`<script>` 等）は、元に戻した後も差が残るので、これまでどおり拒否する。
+- 戻り値（描画し直した文字列）と、DB に保存する値（元の入力）は変えていない。
+- 代替案：finance から core に渡すときに全角を半角に置き換える案は、core の画面で直接入力すると拒否されたままになり、請求書の摘要が入力と変わるため採らなかった。`owasp.properties` の `sanitizer.enable=false` は入力チェック自体をなくすため採らなかった。
+- **配布**：finance プラグインだけの配布には含まれない。`PaymentServices.groovy` の修正（`SPEC.md`）と同じく、core の差分も一緒に扱う。
+
+### 15.3 検証（2026-12-05）
+
+- `UtilCodecTests` に、全角の文字が通ること（`checkStringForHtmlSafeAcceptsFullwidthForms`）と、全角の文字を含むスクリプトは拒否すること（`checkStringForHtmlSafeRejectsXSSWithFullwidthForms`）を追加した。`gradlew test --tests org.apache.ofbiz.base.util.UtilCodecTests` は 7 件 / failures=0 / errors=0。
+- finance：`LeaseAcceptanceTests.testPurchaseWithFullwidthAssetName`（全角の物件名で購入記録が成功し、仕入請求書の明細・固定資産の名前が入力どおり）を追加した。全テストスイートは tests=482 / errors=0 / failures=0。
+- core の既存テスト：引用符の扱いに関わる `custrequesttests`（`testCreateCustRequestItemNote` を含む）は 33 件 / errors=0 / failures=0。
 
 ---
 ## 運用メモ

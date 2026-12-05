@@ -53,7 +53,8 @@ class LeaseAcceptanceTests extends OFBizTestCase {
     }
 
     /** New lessee with a contracted lease agreement for one asset; returns the agreement id. */
-    private String contractedAgreement(GenericValue userLogin, String productId = 'TEST_LEASEPROD_USD') {
+    private String contractedAgreement(GenericValue userLogin, String productId = 'TEST_LEASEPROD_USD',
+            String assetName = 'Production machine') {
         String lessee = 'TEST_LSACC_' + delegator.getNextSeqId('Party')
         delegator.create('Party', [partyId: lessee, partyTypeId: 'PARTY_GROUP'])
         delegator.create('PartyGroup', [partyId: lessee, groupName: 'Lease acceptance test lessee'])
@@ -62,7 +63,7 @@ class LeaseAcceptanceTests extends OFBizTestCase {
         ok(app)
         String appId = app.leaseApplicationId
         ok(dispatcher.runSync('createLeaseApplicationAsset', [leaseApplicationId: appId, fixedAssetTypeId: 'EQUIPMENT',
-                assetName: 'Production machine', quantity: BigDecimal.ONE, estimatedAcquisitionCost: COST,
+                assetName: assetName, quantity: BigDecimal.ONE, estimatedAcquisitionCost: COST,
                 supplierPartyId: 'TEST_LS_SUPPLIER1', userLogin: userLogin]))
         ok(dispatcher.runSync('setLeaseApplicationStatus', [leaseApplicationId: appId, statusId: 'LEASEAPP_SUBMITTED', userLogin: userLogin]))
         Map uw = dispatcher.runSync('createLeaseUnderwriting', [leaseApplicationId: appId, creditScore: 720L,
@@ -100,6 +101,20 @@ class LeaseAcceptanceTests extends OFBizTestCase {
 
     private static BigDecimal side(Map<String, BigDecimal> sums, String flag) {
         return sums.findAll { it.key.endsWith(':' + flag) }.values().inject(BigDecimal.ZERO) { a, b -> a.add(b) }
+    }
+
+    // Fullwidth forms (U+FF00-FFEF, e.g. the Japanese parentheses) in the asset name are copied to the core supplier
+    // invoice item description (allow-html="safe"); the core input check must accept them (UtilCodec fix).
+    void testPurchaseWithFullwidthAssetName() {
+        GenericValue userLogin = admin()
+        String name = '\u4e57\u7528\u8eca\uff08\u30cf\u30a4\u30d6\u30ea\u30c3\u30c9\u30fb\u65b0\u8eca\uff09\uff11\u53f0\uff01'
+        String agreementId = contractedAgreement(userLogin, 'TEST_LEASEPROD_USD', name)
+
+        Map bought = purchase(agreementId, userLogin)
+        ok(bought)
+        GenericValue item = from('InvoiceItem').where('invoiceId', bought.invoiceId).queryFirst()
+        assert item.description == name
+        assert from('FixedAsset').where('fixedAssetId', bought.fixedAssetId).queryOne().fixedAssetName == name
     }
 
     // Purchase: supplier invoice (core GL to the suspense account), FixedAsset, link; then payment.
